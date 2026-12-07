@@ -21,7 +21,7 @@ const tabs: Record<string, { icon: LucideIcon; label: TKey }> = {
   profile: { icon: UserRound, label: 'tabs.profile' },
 };
 
-export const TAB_BAR_HEIGHT = 70;
+export const TAB_BAR_HEIGHT = 64;
 
 /** Floating glass tab bar with a round glass Scan button beside it. */
 export function GlassTabBar({ state, navigateToTab, blurTarget }: TabBarProps & { blurTarget?: BlurTargetRef }) {
@@ -53,7 +53,7 @@ export function GlassTabBar({ state, navigateToTab, blurTarget }: TabBarProps & 
             label: t(meta.label),
             render: (selected) => (
               <>
-                <Icon size={26} color={c.text} strokeWidth={selected ? 2.1 : 1.7} />
+                <Icon size={23} color={c.text} strokeWidth={selected ? 2.1 : 1.7} />
                 <Text variant="caption" style={{ color: c.text, fontWeight: selected ? '600' : '500' }} numberOfLines={1} maxFontSizeMultiplier={1.2}>
                   {t(meta.label)}
                 </Text>
@@ -70,7 +70,7 @@ export function GlassTabBar({ state, navigateToTab, blurTarget }: TabBarProps & 
         onPress={() => scan && navigateToTab(scan.key)}
         contentStyle={styles.scan}
       >
-        <ScanLine size={28} color={c.text} strokeWidth={current === 'scan' ? 2.2 : 1.8} />
+        <ScanLine size={26} color={c.text} strokeWidth={current === 'scan' ? 2.2 : 1.8} />
       </GlassPressable>
     </View>
   );
