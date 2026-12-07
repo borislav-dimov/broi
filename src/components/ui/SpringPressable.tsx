@@ -1,9 +1,9 @@
 import * as Haptics from 'expo-haptics';
 import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
+import { motion } from '@/theme';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-const spring = { damping: 18, stiffness: 320, mass: 0.6 };
 
 type Props = Omit<PressableProps, 'style'> & {
   style?: StyleProp<ViewStyle>;
@@ -24,11 +24,11 @@ export function SpringPressable({ style, haptic, pressedScale = 0.97, onPressIn,
       disabled={disabled}
       hitSlop={6}
       onPressIn={(e) => {
-        if (!reduced) scale.set(withSpring(pressedScale, spring));
+        if (!reduced) scale.set(withSpring(pressedScale, motion.press));
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
-        scale.set(withSpring(1, spring));
+        scale.set(withSpring(1, motion.press));
         onPressOut?.(e);
       }}
       onPress={(e) => {

@@ -18,7 +18,7 @@ export function AnimatedAmount({ minor, currency, language, variant = 'display' 
     const a = from.current;
     let raf = 0;
     const tick = () => {
-      const p = Math.min(1, (Date.now() - start) / 700);
+      const p = Math.min(1, (Date.now() - start) / 450);
       const eased = 1 - (1 - p) ** 3;
       const v = Math.round(a + (minor - a) * eased);
       from.current = v;

@@ -21,10 +21,9 @@ import { brand } from '@/config/brand';
 import { Illustration } from '@/features/onboarding/Illustration';
 import { useT, type TKey } from '@/lib/i18n';
 import { usePrefs } from '@/stores/prefs';
-import { space, useColors } from '@/theme';
+import { motion, space, useColors } from '@/theme';
 
 const SLIDES = [1, 2, 3, 4] as const;
-const spring = { damping: 24, stiffness: 220 };
 
 export default function Onboarding() {
   const c = useColors();
@@ -41,7 +40,7 @@ export default function Onboarding() {
     const next = Math.max(0, Math.min(last, i));
     if (next !== index) Haptics.selectionAsync();
     setIndex(next);
-    progress.set(reduced ? withTiming(next, { duration: 0 }) : withSpring(next, spring));
+    progress.set(reduced ? withTiming(next, { duration: 0 }) : withSpring(next, motion.move));
   };
 
   const pan = usePanGesture({

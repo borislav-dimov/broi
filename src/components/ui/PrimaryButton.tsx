@@ -40,5 +40,5 @@ export function PrimaryButton({ title, onPress, variant = 'primary', loading, di
 }
 
 const styles = StyleSheet.create({
-  base: { height: 54, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
+  base: { height: 58, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
 });

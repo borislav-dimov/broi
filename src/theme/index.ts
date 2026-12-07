@@ -60,13 +60,13 @@ export const radius = { sm: 10, md: 14, lg: 20, pill: 999 } as const;
 
 // System fonts (SF Pro / Roboto); both cover Cyrillic.
 export const type = {
-  display: { fontSize: 40, lineHeight: 46, fontWeight: '700', letterSpacing: -0.8 },
-  title: { fontSize: 28, lineHeight: 34, fontWeight: '700', letterSpacing: -0.4 },
-  headline: { fontSize: 17, lineHeight: 22, fontWeight: '600' },
-  body: { fontSize: 16, lineHeight: 22, fontWeight: '400' },
-  callout: { fontSize: 15, lineHeight: 20, fontWeight: '500' },
-  footnote: { fontSize: 13, lineHeight: 18, fontWeight: '400' },
-  caption: { fontSize: 11, lineHeight: 13, fontWeight: '500', letterSpacing: 0.1 },
+  display: { fontSize: 46, lineHeight: 52, fontWeight: '700', letterSpacing: -1 },
+  title: { fontSize: 34, lineHeight: 41, fontWeight: '700', letterSpacing: -0.5 },
+  headline: { fontSize: 19, lineHeight: 24, fontWeight: '600' },
+  body: { fontSize: 17, lineHeight: 23, fontWeight: '400' },
+  callout: { fontSize: 16, lineHeight: 21, fontWeight: '500' },
+  footnote: { fontSize: 14, lineHeight: 19, fontWeight: '400' },
+  caption: { fontSize: 12, lineHeight: 15, fontWeight: '500', letterSpacing: 0.1 },
 } satisfies Record<string, TextStyle>;
 
 export type TypeVariant = keyof typeof type;
@@ -83,3 +83,10 @@ export function useScheme(): 'light' | 'dark' {
 export function useColors(): Colors {
   return palettes[useScheme()];
 }
+
+// Apple-like motion: critically damped springs (no overshoot or wobble), short durations.
+export const motion = {
+  press: { duration: 160, dampingRatio: 1 },
+  move: { duration: 300, dampingRatio: 1 },
+  sheet: { duration: 360, dampingRatio: 1 },
+} as const;

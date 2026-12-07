@@ -40,7 +40,7 @@ export default function Home() {
           accessibilityLabel={t('home.openProfile')}
           style={[styles.avatar, { backgroundColor: c.field }]}
         >
-          <UserRound size={20} color={c.text} />
+          <UserRound size={22} color={c.text} />
         </SpringPressable>
         <View style={styles.flex}>
           <Text variant="callout" numberOfLines={1}>
@@ -142,7 +142,7 @@ function RoundAction({ icon: Icon, label, onPress }: { icon: LucideIcon; label: 
   return (
     <SpringPressable haptic onPress={onPress} accessibilityLabel={label} pressedScale={0.94} style={styles.action}>
       <View style={[styles.circle, { backgroundColor: c.field }]}>
-        <Icon size={24} color={c.text} strokeWidth={1.9} />
+        <Icon size={27} color={c.text} strokeWidth={1.9} />
       </View>
       <Text variant="footnote" numberOfLines={1}>
         {label}
@@ -190,16 +190,16 @@ const styles = StyleSheet.create({
   glow: { position: 'absolute', top: 0, left: 0 },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   cap: { textTransform: 'capitalize' },
-  avatar: { width: 44, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 48, height: 48, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   hero: { alignItems: 'center', gap: space.sm, marginTop: space.xxxl, marginBottom: space.xxl },
-  skeleton: { height: 46, width: 180, borderRadius: radius.sm },
+  skeleton: { height: 52, width: 200, borderRadius: radius.sm },
   pill: { alignItems: 'center', gap: 6, paddingHorizontal: space.lg, paddingVertical: space.sm + 2, borderRadius: radius.pill, marginTop: space.sm },
   track: { width: 140, height: 4, borderRadius: 2, overflow: 'hidden' },
   fill: { height: 4, borderRadius: 2 },
   actions: { flexDirection: 'row', justifyContent: 'center', gap: space.xxl, marginBottom: space.xxl },
-  action: { alignItems: 'center', gap: space.sm, minWidth: 72 },
-  circle: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center' },
-  card: { borderRadius: 28, paddingHorizontal: space.lg + 2, paddingTop: space.lg, paddingBottom: space.sm, marginBottom: space.md },
+  action: { alignItems: 'center', gap: space.sm, minWidth: 80 },
+  circle: { width: 66, height: 66, borderRadius: 33, alignItems: 'center', justifyContent: 'center' },
+  card: { borderRadius: 30, paddingHorizontal: space.xl, paddingTop: space.xl - 4, paddingBottom: space.md, marginBottom: space.lg },
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 32 },
   seeAll: { minHeight: 44, justifyContent: 'center', paddingLeft: space.lg },
   skeletonList: { height: 120, borderRadius: radius.md, marginVertical: space.md },

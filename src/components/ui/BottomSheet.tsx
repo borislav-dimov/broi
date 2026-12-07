@@ -5,12 +5,11 @@ import Animated, { useAnimatedKeyboard, useAnimatedStyle, useReducedMotion, useS
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useT } from '@/lib/i18n';
-import { space, useColors } from '@/theme';
+import { motion, space, useColors } from '@/theme';
 import { GlassSurface } from './GlassSurface';
 import { Text } from './Text';
 
 type Props = { visible: boolean; onClose: () => void; title?: string; children: ReactNode };
-const spring = { damping: 26, stiffness: 260 };
 
 export function BottomSheet({ visible, onClose, title, children }: Props) {
   const c = useColors();
@@ -28,7 +27,7 @@ export function BottomSheet({ visible, onClose, title, children }: Props) {
   useEffect(() => {
     if (visible) {
       dragY.set(0);
-      y.set(reduced ? withTiming(0, { duration: 150 }) : withSpring(0, spring));
+      y.set(reduced ? withTiming(0, { duration: 150 }) : withSpring(0, motion.sheet));
     } else {
       y.set(
         withTiming(height, { duration: reduced ? 120 : 220 }, (done) => {
@@ -45,7 +44,7 @@ export function BottomSheet({ visible, onClose, title, children }: Props) {
     },
     onDeactivate: (e) => {
       if (e.translationY > 120 || e.velocityY > 900) scheduleOnRN(onClose);
-      else dragY.set(withSpring(0, spring));
+      else dragY.set(withSpring(0, motion.sheet));
     },
   });
 
@@ -55,7 +54,7 @@ export function BottomSheet({ visible, onClose, title, children }: Props) {
     return {
       transform: [
         { translateY: y.get() + dragY.get() - keyboard.height.get() },
-        { scale: 1 - p * 0.08 - Math.min(0.03, dragY.get() / 4000) },
+        { scale: 1 - p * 0.04 },
       ],
     };
   });

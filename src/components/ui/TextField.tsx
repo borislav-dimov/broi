@@ -60,8 +60,8 @@ export function TextField({ label, error, hint, password, style, onFocus, onBlur
 const styles = StyleSheet.create({
   wrap: { gap: 6 },
   label: { marginLeft: 2 },
-  field: { flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderRadius: 18, minHeight: 54 },
-  input: { flex: 1, paddingHorizontal: space.lg, paddingVertical: 14 },
-  eye: { paddingHorizontal: space.lg, height: 52, justifyContent: 'center' },
+  field: { flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderRadius: 18, minHeight: 58 },
+  input: { flex: 1, paddingHorizontal: space.lg + 2, paddingVertical: 16 },
+  eye: { paddingHorizontal: space.lg, height: 56, justifyContent: 'center' },
   msg: { marginLeft: 2 },
 });

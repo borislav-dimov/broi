@@ -36,6 +36,6 @@ export function ReceiptRow({ receipt, last }: { receipt: Row; last?: boolean }) 
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.md, gap: space.md },
+  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.lg - 2, gap: space.md },
   left: { flex: 1, gap: 2 },
 });

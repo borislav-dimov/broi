@@ -1,15 +1,16 @@
-import { Coins, LogOut, Trash2, Wallet } from 'lucide-react-native';
-import { useState } from 'react';
+import Constants from 'expo-constants';
+import { Coins, Globe, Palette, Wallet } from 'lucide-react-native';
+import { useState, type ReactNode } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { TAB_BAR_HEIGHT } from '@/components/navigation/GlassTabBar';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { ListRow } from '@/components/ui/ListRow';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { SelectSheet } from '@/components/ui/SelectSheet';
 import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
+import { brand } from '@/config/brand';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useAccount, useUpdateAccount } from '@/features/settings/api';
 import { errorKey } from '@/lib/errors';
@@ -19,7 +20,7 @@ import { supabase } from '@/lib/supabase';
 import { usePrefs, type Language, type ThemePref } from '@/stores/prefs';
 import { space, useColors } from '@/theme';
 
-type Sheet = 'currency' | 'budget' | null;
+type Sheet = 'theme' | 'language' | 'currency' | 'budget' | null;
 
 export default function Profile() {
   const { t, lang } = useT();
@@ -69,45 +70,41 @@ export default function Profile() {
       },
     ]);
 
+  const name = account.data?.profile?.display_name;
+  const email = session?.user.email ?? '';
+  const initials = (name ?? email).trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+
   return (
     <ScreenContainer bottomInset={TAB_BAR_HEIGHT + space.lg}>
-      <Text variant="title" accessibilityRole="header">
-        {account.data?.profile?.display_name ?? t('profile.title')}
-      </Text>
-      <Text color="textSecondary" numberOfLines={1}>
-        {session?.user.email}
+      <Text variant="title" accessibilityRole="header" style={styles.title}>
+        {t('profile.title')}
       </Text>
 
-      <Text variant="footnote" color="textSecondary" style={styles.groupLabel}>
-        {t('profile.preferences')}
-      </Text>
-      <View style={styles.controls}>
-        <Text variant="footnote" color="textSecondary" style={styles.controlLabel}>
-          {t('profile.appearance')}
-        </Text>
-        <SegmentedControl<ThemePref>
-          accessibilityLabel={t('profile.appearance')}
-          value={theme}
-          onChange={setTheme}
-          options={(['system', 'light', 'dark'] as const).map((v) => ({ value: v, label: t(`profile.theme.${v}`) }))}
-        />
-        <Text variant="footnote" color="textSecondary" style={styles.controlLabel}>
-          {t('setup.language')}
-        </Text>
-        <SegmentedControl<Language>
-          accessibilityLabel={t('setup.language')}
-          value={lang}
-          onChange={setLanguage}
-          options={[
-            { value: 'bg', label: t('lang.bg') },
-            { value: 'en', label: t('lang.en') },
-          ]}
-        />
+      <View style={[styles.group, styles.header, { backgroundColor: c.surface }]} accessible accessibilityLabel={[name, email].filter(Boolean).join(', ')}>
+        <View style={[styles.avatar, { backgroundColor: c.accent }]}>
+          <Text variant="headline" style={{ color: c.onAccent }}>
+            {initials}
+          </Text>
+        </View>
+        <View style={styles.flex}>
+          <Text variant="headline" numberOfLines={1}>
+            {name ?? email}
+          </Text>
+          {name && (
+            <Text variant="footnote" color="textSecondary" numberOfLines={1}>
+              {email}
+            </Text>
+          )}
+        </View>
       </View>
-      <View style={[styles.group, { backgroundColor: c.surface }]}>
-        <ListRow icon={Coins} label={t('setup.currency')} value={currency} onPress={() => setSheet('currency')} />
+
+      <Section title={t('profile.preferences')}>
+        <ListRow icon={Palette} iconColor="#5E5CE6" label={t('profile.appearance')} value={t(`profile.theme.${theme}`)} onPress={() => setSheet('theme')} />
+        <ListRow icon={Globe} iconColor="#0A84FF" label={t('setup.language')} value={t(`lang.${lang}`)} onPress={() => setSheet('language')} />
+        <ListRow icon={Coins} iconColor="#30B158" label={t('setup.currency')} value={currency} onPress={() => setSheet('currency')} />
         <ListRow
           icon={Wallet}
+          iconColor="#FF9500"
           label={t('setup.budget')}
           value={budget === null ? t('profile.budgetNone') : formatMoney(budget, currency, lang)}
           onPress={() => {
@@ -117,16 +114,39 @@ export default function Profile() {
           }}
           last
         />
-      </View>
+      </Section>
 
-      <Text variant="footnote" color="textSecondary" style={styles.groupLabel}>
-        {t('profile.account')}
+      <Section>
+        <ListRow label={t('profile.signOut')} destructive onPress={() => supabase.auth.signOut()} last />
+      </Section>
+
+      <Section>
+        <ListRow label={t('profile.delete')} destructive busy={deleting} onPress={confirmDelete} last />
+      </Section>
+
+      <Text variant="footnote" color="textSecondary" style={styles.version}>
+        {brand.name} {Constants.expoConfig?.version}
       </Text>
-      <View style={[styles.group, { backgroundColor: c.surface }]}>
-        <ListRow icon={LogOut} label={t('profile.signOut')} onPress={() => supabase.auth.signOut()} />
-        <ListRow icon={Trash2} label={deleting ? '…' : t('profile.delete')} tone="danger" onPress={deleting ? undefined : confirmDelete} last />
-      </View>
 
+      <SelectSheet<ThemePref>
+        visible={sheet === 'theme'}
+        title={t('profile.appearance')}
+        value={theme}
+        options={(['system', 'light', 'dark'] as const).map((v) => ({ value: v, label: t(`profile.theme.${v}`) }))}
+        onSelect={setTheme}
+        onClose={() => setSheet(null)}
+      />
+      <SelectSheet<Language>
+        visible={sheet === 'language'}
+        title={t('setup.language')}
+        value={lang}
+        options={[
+          { value: 'bg', label: t('lang.bg') },
+          { value: 'en', label: t('lang.en') },
+        ]}
+        onSelect={setLanguage}
+        onClose={() => setSheet(null)}
+      />
       <SelectSheet<Currency>
         visible={sheet === 'currency'}
         title={t('setup.currency')}
@@ -153,10 +173,29 @@ export default function Profile() {
   );
 }
 
+/** iOS inset-grouped section with an optional small header. */
+function Section({ title, children }: { title?: string; children: ReactNode }) {
+  const c = useColors();
+  return (
+    <View style={styles.section}>
+      {title && (
+        <Text variant="footnote" color="textSecondary" style={styles.sectionTitle}>
+          {title}
+        </Text>
+      )}
+      <View style={[styles.group, { backgroundColor: c.surface }]}>{children}</View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  groupLabel: { marginTop: space.xxl, marginBottom: space.sm, marginLeft: space.lg, textTransform: 'uppercase' },
-  group: { borderRadius: 20, paddingVertical: space.xs },
-  controls: { gap: space.sm },
-  controlLabel: { marginLeft: space.lg, marginTop: space.sm },
+  flex: { flex: 1, gap: 2 },
+  title: { marginBottom: space.lg },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.lg, padding: space.lg },
+  avatar: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
+  section: { marginTop: space.xl + 4 },
+  sectionTitle: { marginLeft: space.lg, marginBottom: space.sm, textTransform: 'uppercase' },
+  group: { borderRadius: 22, overflow: 'hidden' },
+  version: { textAlign: 'center', marginTop: space.xl },
   sheetBody: { paddingHorizontal: space.xl, gap: space.lg, paddingTop: space.sm },
 });

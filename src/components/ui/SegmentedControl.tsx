@@ -14,7 +14,7 @@ export function SegmentedControl<V extends string>({ options, value, onChange, a
     <LensTrack
       role="radio"
       surface="flat"
-      height={40}
+      height={44}
       value={value}
       onChange={onChange}
       accessibilityLabel={accessibilityLabel}

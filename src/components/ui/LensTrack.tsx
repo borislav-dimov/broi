@@ -4,7 +4,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { useColors } from '@/theme';
+import { motion, useColors } from '@/theme';
 import { GlassSurface, type BlurTargetRef } from './GlassSurface';
 
 export type LensItem<V extends string> = { value: V; label: string; render: (selected: boolean) => ReactNode };
@@ -24,12 +24,10 @@ type Props<V extends string> = {
 };
 
 const PAD = 4;
-const lift = { damping: 15, stiffness: 300, mass: 0.6 };
-const settle = { damping: 11, stiffness: 200, mass: 0.7 }; // a small overshoot as the lens lands
 
 /**
- * A row of choices whose selection is a pill that grows slightly while held. Tap to pick; drag to
- * slide the pill, which stretches with its speed and lands on the item under the finger.
+ * A row of choices whose selection is a pill that grows slightly while held. Tap to pick, or drag
+ * the pill along the row; it glides to the item under the finger without overshoot.
  */
 export function LensTrack<V extends string>({ items, value, onChange, height, role, accessibilityLabel, blurTarget, surface = 'glass', style }: Props<V>) {
   const c = useColors();
@@ -43,12 +41,11 @@ export function LensTrack<V extends string>({ items, value, onChange, height, ro
   const x = useSharedValue(0);
   const w = useSharedValue(0);
   const held = useSharedValue(0);
-  const stretch = useSharedValue(0);
   const dragging = useSharedValue(0);
 
   useEffect(() => {
     w.set(itemW);
-    if (!dragging.get()) x.set(reduced ? index * itemW : withSpring(index * itemW, settle));
+    if (!dragging.get()) x.set(reduced ? index * itemW : withSpring(index * itemW, motion.move));
   }, [index, itemW, reduced, w, x, dragging]);
 
   const select = (i: number) => {
@@ -61,15 +58,15 @@ export function LensTrack<V extends string>({ items, value, onChange, height, ro
 
   const tap = useTapGesture({
     onBegin: () => {
-      held.set(reduced ? 1 : withSpring(1, lift));
+      held.set(reduced ? 1 : withSpring(1, motion.press));
     },
     onActivate: (e) => {
       const i = Math.max(0, Math.min(n - 1, Math.floor(e.x / w.get())));
-      x.set(reduced ? i * w.get() : withSpring(i * w.get(), settle));
+      x.set(reduced ? i * w.get() : withSpring(i * w.get(), motion.move));
       scheduleOnRN(select, i);
     },
     onFinalize: () => {
-      if (!dragging.get()) held.set(reduced ? 0 : withSpring(0, lift));
+      if (!dragging.get()) held.set(reduced ? 0 : withSpring(0, motion.press));
     },
   });
 
@@ -78,18 +75,16 @@ export function LensTrack<V extends string>({ items, value, onChange, height, ro
     failOffsetY: [-14, 14],
     onActivate: () => {
       dragging.set(1);
-      held.set(reduced ? 1 : withSpring(1, lift));
+      held.set(reduced ? 1 : withSpring(1, motion.press));
     },
     onUpdate: (e) => {
       x.set(Math.max(0, Math.min((n - 1) * w.get(), e.x - w.get() / 2)));
-      if (!reduced) stretch.set(Math.min(0.3, Math.abs(e.velocityX) / 2600));
     },
     onDeactivate: (e) => {
       const i = Math.max(0, Math.min(n - 1, Math.floor(e.x / w.get())));
       dragging.set(0);
-      x.set(reduced ? i * w.get() : withSpring(i * w.get(), settle));
-      stretch.set(reduced ? 0 : withSpring(0, settle));
-      held.set(reduced ? 0 : withSpring(0, lift));
+      x.set(reduced ? i * w.get() : withSpring(i * w.get(), motion.move));
+      held.set(reduced ? 0 : withSpring(0, motion.press));
       scheduleOnRN(select, i);
     },
   });
@@ -97,14 +92,7 @@ export function LensTrack<V extends string>({ items, value, onChange, height, ro
   const gesture = useCompetingGestures(pan, tap);
 
   const lensStyle = useAnimatedStyle(() => {
-    const grow = 1 + held.get() * 0.08;
-    return {
-      transform: [
-        { translateX: x.get() },
-        { scaleX: grow * (1 + stretch.get()) },
-        { scaleY: grow * (1 - stretch.get() * 0.35) },
-      ],
-    };
+    return { transform: [{ translateX: x.get() }, { scale: 1 + held.get() * 0.04 }] };
   });
   const rowH = height - PAD * 2;
   const flat = surface === 'flat';

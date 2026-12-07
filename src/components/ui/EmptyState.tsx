@@ -11,7 +11,7 @@ export function EmptyState({ icon: Icon, title, body, action }: Props) {
   return (
     <View style={styles.wrap} accessible accessibilityLabel={`${title}. ${body}`}>
       <View style={[styles.icon, { backgroundColor: c.lensRest }]}>
-        <Icon size={22} color={c.accent} strokeWidth={1.8} />
+        <Icon size={26} color={c.accent} strokeWidth={1.8} />
       </View>
       <Text variant="headline" style={styles.center}>
         {title}
@@ -26,7 +26,7 @@ export function EmptyState({ icon: Icon, title, body, action }: Props) {
 
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', paddingVertical: space.xxl, paddingHorizontal: space.lg, gap: space.sm },
-  icon: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', marginBottom: space.sm },
+  icon: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', marginBottom: space.sm },
   center: { textAlign: 'center' },
   body: { maxWidth: 300 },
   action: { marginTop: space.md },
