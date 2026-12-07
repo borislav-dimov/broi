@@ -1,0 +1,41 @@
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/components/ui/Text';
+import { useT } from '@/lib/i18n';
+import { formatMoney, intlLocale } from '@/lib/money';
+import { space, useColors } from '@/theme';
+import type { ReceiptRow as Row } from '@/types/db';
+
+/** Shows the receipt in its original currency; historical values are never converted here. */
+export function ReceiptRow({ receipt, last }: { receipt: Row; last?: boolean }) {
+  const c = useColors();
+  const { t, lang } = useT();
+  const date = new Intl.DateTimeFormat(intlLocale(lang), { day: 'numeric', month: 'short' }).format(new Date(receipt.purchased_at));
+  const status = receipt.status === 'pending' ? t('receipts.status.pending') : receipt.status === 'failed' ? t('receipts.status.failed') : null;
+  const merchant = receipt.merchant?.name ?? t('receipts.unknownMerchant');
+  const amount = formatMoney(receipt.total_minor, receipt.currency, lang);
+
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${merchant}, ${date}, ${amount}${status ? `, ${status}` : ''}`}
+      style={[styles.row, !last && { borderBottomColor: c.border, borderBottomWidth: StyleSheet.hairlineWidth }]}
+    >
+      <View style={styles.left}>
+        <Text variant="callout" numberOfLines={1}>
+          {merchant}
+        </Text>
+        <Text variant="footnote" color={receipt.status === 'failed' ? 'danger' : 'textSecondary'}>
+          {status ? `${date} · ${status}` : date}
+        </Text>
+      </View>
+      <Text variant="callout" numeric>
+        {amount}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.md, gap: space.md },
+  left: { flex: 1, gap: 2 },
+});

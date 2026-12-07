@@ -1,0 +1,12 @@
+# Minimal local config; run `supabase init` to get the full template if needed.
+project_id = "papr"
+
+[auth]
+site_url = "papr://"
+additional_redirect_urls = ["papr://auth-callback", "exp://**"]
+
+[auth.email]
+enable_confirmations = true
+
+[functions.delete-account]
+verify_jwt = true
