@@ -3,7 +3,6 @@ import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ReceiptRow } from '@/components/finance/ReceiptRow';
 import { TAB_BAR_HEIGHT } from '@/components/navigation/GlassTabBar';
-import { AmbientBackdrop } from '@/components/ui/AmbientBackdrop';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Text } from '@/components/ui/Text';
 import { useReceipts } from '@/features/receipts/api';
@@ -17,9 +16,8 @@ export default function Receipts() {
   const q = useReceipts();
 
   return (
-    <View style={{ flex: 1 }}>
-      <AmbientBackdrop />
     <FlatList
+      style={{ backgroundColor: c.background }}
       contentContainerStyle={{
         paddingTop: insets.top + space.lg,
         paddingHorizontal: space.xl,
@@ -49,6 +47,5 @@ export default function Receipts() {
         )
       }
     />
-    </View>
   );
 }

@@ -5,18 +5,21 @@ import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } f
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useColors } from '@/theme';
-import { GlassRim, GlassSurface, type BlurTargetRef } from './GlassSurface';
+import { GlassSurface, type BlurTargetRef } from './GlassSurface';
 
 export type LensItem<V extends string> = { value: V; label: string; render: (selected: boolean) => ReactNode };
 
 type Props<V extends string> = {
   items: LensItem<V>[];
-  value: V;
+  /** A value not in items (e.g. a screen reached elsewhere) hides the selection. */
+  value: V | string;
   onChange: (v: V) => void;
   height: number;
   role: 'tab' | 'radio';
   accessibilityLabel: string;
   blurTarget?: BlurTargetRef;
+  /** glass: floating bar. flat: gray track with a solid thumb (in-content segmented control). */
+  surface?: 'glass' | 'flat';
   style?: StyleProp<ViewStyle>;
 };
 
@@ -25,17 +28,17 @@ const lift = { damping: 15, stiffness: 300, mass: 0.6 };
 const settle = { damping: 11, stiffness: 200, mass: 0.7 }; // a small overshoot as the lens lands
 
 /**
- * A row of choices on glass whose selection is a thumb that lifts into a clear lens while held
- * (Glisse's TabBar / SegmentedControl). Tap to pick; drag to slide the lens, which stretches
- * with its speed and lands on the item under the finger.
+ * A row of choices whose selection is a pill that grows slightly while held. Tap to pick; drag to
+ * slide the pill, which stretches with its speed and lands on the item under the finger.
  */
-export function LensTrack<V extends string>({ items, value, onChange, height, role, accessibilityLabel, blurTarget, style }: Props<V>) {
+export function LensTrack<V extends string>({ items, value, onChange, height, role, accessibilityLabel, blurTarget, surface = 'glass', style }: Props<V>) {
   const c = useColors();
   const reduced = useReducedMotion();
   const [width, setWidth] = useState(0);
   const n = items.length;
   const itemW = width / n;
-  const index = Math.max(0, items.findIndex((i) => i.value === value));
+  const found = items.findIndex((i) => i.value === value);
+  const index = Math.max(0, found);
 
   const x = useSharedValue(0);
   const w = useSharedValue(0);
@@ -94,7 +97,7 @@ export function LensTrack<V extends string>({ items, value, onChange, height, ro
   const gesture = useCompetingGestures(pan, tap);
 
   const lensStyle = useAnimatedStyle(() => {
-    const grow = 1 + held.get() * 0.16;
+    const grow = 1 + held.get() * 0.08;
     return {
       transform: [
         { translateX: x.get() },
@@ -103,12 +106,12 @@ export function LensTrack<V extends string>({ items, value, onChange, height, ro
       ],
     };
   });
-  const restStyle = useAnimatedStyle(() => ({ opacity: 1 - held.get() }));
-  const heldStyle = useAnimatedStyle(() => ({ opacity: held.get() }));
   const rowH = height - PAD * 2;
+  const flat = surface === 'flat';
+  const Track = flat ? View : GlassSurface;
 
   return (
-    <GlassSurface radius={999} blurTarget={blurTarget} style={[{ height, padding: PAD }, style]}>
+    <Track radius={999} blurTarget={blurTarget} style={[{ height, padding: PAD }, flat && { backgroundColor: c.field, borderRadius: 999 }, style]}>
       <GestureDetector gesture={gesture}>
         <View
           style={styles.row}
@@ -116,13 +119,16 @@ export function LensTrack<V extends string>({ items, value, onChange, height, ro
           accessibilityLabel={accessibilityLabel}
           onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
         >
-          {width > 0 && (
-            <Animated.View pointerEvents="none" style={[styles.lens, { width: itemW, height: rowH }, lensStyle]}>
-              <Animated.View style={[StyleSheet.absoluteFill, styles.round, { backgroundColor: c.lensRest }, restStyle]} />
-              <Animated.View style={[StyleSheet.absoluteFill, styles.round, { backgroundColor: c.glassClear, boxShadow: c.glassShadow }, heldStyle]}>
-                <GlassRim width={itemW} height={rowH} radius={rowH / 2} strength={1.2} />
-              </Animated.View>
-            </Animated.View>
+          {width > 0 && found >= 0 && (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.lens,
+                { width: itemW, height: rowH, backgroundColor: flat ? c.surface : c.lensRest },
+                flat && { boxShadow: '0px 1px 4px rgba(17,19,24,0.12)' },
+                lensStyle,
+              ]}
+            />
           )}
           {items.map((item, i) => (
             <View
@@ -140,13 +146,12 @@ export function LensTrack<V extends string>({ items, value, onChange, height, ro
           ))}
         </View>
       </GestureDetector>
-    </GlassSurface>
+    </Track>
   );
 }
 
 const styles = StyleSheet.create({
   row: { flex: 1, flexDirection: 'row' },
-  lens: { position: 'absolute', left: 0, top: 0 },
-  round: { borderRadius: 999 },
+  lens: { position: 'absolute', left: 0, top: 0, borderRadius: 999 },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
 });

@@ -1,7 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { GlassSurface } from '@/components/ui/GlassSurface';
 import { ListRow } from '@/components/ui/ListRow';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
@@ -15,12 +14,13 @@ import { errorKey } from '@/lib/errors';
 import { useT, type TKey } from '@/lib/i18n';
 import { CURRENCIES, parseAmount, type Currency } from '@/lib/money';
 import { usePrefs, type Language } from '@/stores/prefs';
-import { space } from '@/theme';
+import { space, useColors } from '@/theme';
 
 type Sheet = 'country' | 'currency' | null;
 
 export default function Setup() {
   const { t, lang } = useT();
+  const c = useColors();
   const theme = usePrefs((s) => s.theme);
   const update = useUpdateAccount();
   const [name, setName] = useState('');
@@ -73,10 +73,10 @@ export default function Setup() {
             ]}
           />
         </View>
-        <GlassSurface style={styles.group}>
+        <View style={[styles.group, { backgroundColor: c.surface }]}>
           <ListRow label={t('setup.country')} value={countryName(country)} onPress={() => setSheet('country')} />
           <ListRow label={t('setup.currency')} value={currency} onPress={() => setSheet('currency')} last />
-        </GlassSurface>
+        </View>
         <TextField label={`${t('setup.city')} · ${t('common.optional')}`} value={city} onChangeText={setCity} autoComplete="postal-address-locality" maxLength={80} />
         <TextField
           label={`${t('setup.budget')} (${currency}) · ${t('common.optional')}`}
@@ -119,7 +119,7 @@ export default function Setup() {
 const styles = StyleSheet.create({
   title: { marginTop: space.xl, marginBottom: space.sm },
   fields: { gap: space.lg, marginTop: space.xl },
-  group: { paddingVertical: space.xs },
+  group: { borderRadius: 20, paddingVertical: space.xs },
   control: { gap: space.sm },
   controlLabel: { marginLeft: 2 },
 });

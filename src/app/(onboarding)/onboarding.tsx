@@ -15,8 +15,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
-import { AmbientBackdrop } from '@/components/ui/AmbientBackdrop';
-import { GlassPressable } from '@/components/ui/GlassPressable';
+import { SpringPressable } from '@/components/ui/SpringPressable';
 import { Text } from '@/components/ui/Text';
 import { brand } from '@/config/brand';
 import { Illustration } from '@/features/onboarding/Illustration';
@@ -28,6 +27,7 @@ const SLIDES = [1, 2, 3, 4] as const;
 const spring = { damping: 24, stiffness: 220 };
 
 export default function Onboarding() {
+  const c = useColors();
   const { t } = useT();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -69,16 +69,17 @@ export default function Onboarding() {
   const isLast = index === last;
 
   return (
-    <View style={[styles.fill, { paddingTop: insets.top }]}>
-      <AmbientBackdrop />
+    <View style={[styles.fill, { backgroundColor: c.background, paddingTop: insets.top }]}>
       <View style={styles.header}>
         <Text variant="headline" accessibilityRole="header">
           {brand.name}
         </Text>
         {!isLast && (
-          <GlassPressable onPress={() => goTo(last)} accessibilityLabel={t('common.skip')} contentStyle={styles.skip}>
-            <Text variant="callout">{t('common.skip')}</Text>
-          </GlassPressable>
+          <SpringPressable onPress={() => goTo(last)} accessibilityLabel={t('common.skip')} style={styles.skip}>
+            <Text variant="callout" color="textSecondary">
+              {t('common.skip')}
+            </Text>
+          </SpringPressable>
         )}
       </View>
 
@@ -158,7 +159,7 @@ function Dot({ i, progress }: { i: number; progress: SharedValue<number> }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   header: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xl },
-  skip: { height: 40, paddingHorizontal: space.lg },
+  skip: { minHeight: 44, paddingLeft: space.lg, justifyContent: 'center' },
   track: { flex: 1, flexDirection: 'row' },
   slide: { flex: 1, paddingHorizontal: space.xl, justifyContent: 'flex-end', paddingBottom: space.xl },
   art: { flex: 1, alignItems: 'center', justifyContent: 'center' },

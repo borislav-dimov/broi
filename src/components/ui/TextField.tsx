@@ -3,7 +3,6 @@ import { useState, type ComponentRef, type Ref } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { useT } from '@/lib/i18n';
 import { space, type as typeScale, useColors } from '@/theme';
-import { GlassSurface } from './GlassSurface';
 import { Text } from './Text';
 
 export type TextFieldRef = ComponentRef<typeof TextInput>;
@@ -21,7 +20,7 @@ export function TextField({ label, error, hint, password, style, onFocus, onBlur
       <Text variant="footnote" color="textSecondary" style={styles.label}>
         {label}
       </Text>
-      <GlassSurface radius={18} shadow={false} style={[styles.field, { borderColor }]}>
+      <View style={[styles.field, { backgroundColor: c.field, borderColor }]}>
         <TextInput
           ref={ref}
           accessibilityLabel={label}
@@ -48,7 +47,7 @@ export function TextField({ label, error, hint, password, style, onFocus, onBlur
             {hidden ? <Eye size={20} color={c.textSecondary} /> : <EyeOff size={20} color={c.textSecondary} />}
           </Pressable>
         )}
-      </GlassSurface>
+      </View>
       {(error || hint) && (
         <Text variant="footnote" color={error ? 'danger' : 'textSecondary'} accessibilityLiveRegion="polite" style={styles.msg}>
           {error ?? hint}
@@ -61,7 +60,7 @@ export function TextField({ label, error, hint, password, style, onFocus, onBlur
 const styles = StyleSheet.create({
   wrap: { gap: 6 },
   label: { marginLeft: 2 },
-  field: { flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, minHeight: 52 },
+  field: { flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderRadius: 18, minHeight: 54 },
   input: { flex: 1, paddingHorizontal: space.lg, paddingVertical: 14 },
   eye: { paddingHorizontal: space.lg, height: 52, justifyContent: 'center' },
   msg: { marginLeft: 2 },

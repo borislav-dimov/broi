@@ -1,7 +1,6 @@
 import { BlurView } from 'expo-blur';
-import { useId, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { StyleSheet, View, type ViewProps } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useReduceTransparency } from '@/hooks/useReduceTransparency';
 import { isIOS, useColors, useScheme } from '@/theme';
 
@@ -26,8 +25,8 @@ type Props = ViewProps & {
 };
 
 /**
- * Liquid Glass material, after Glisse: frosted backdrop, tint, a rim lit from the top-left and
- * a soft shadow. Turns opaque under iOS "Reduce Transparency".
+ * Glass for floating chrome only (tab bar, floating buttons, sheets): blur, translucent fill,
+ * hairline border, soft shadow. Turns opaque under iOS "Reduce Transparency".
  */
 export function GlassSurface({
   variant = 'regular',
@@ -53,7 +52,7 @@ export function GlassSurface({
 
   return (
     <View
-      style={[{ borderRadius: r }, shadow && { boxShadow: c.glassShadow }, style]}
+      style={[{ borderRadius: r, borderWidth: StyleSheet.hairlineWidth, borderColor: c.glassBorder }, shadow && { boxShadow: c.glassShadow }, style]}
       onLayout={(e) => {
         const { width, height } = e.nativeEvent.layout;
         if (width !== size.width || height !== size.height) setSize({ width, height });
@@ -73,36 +72,7 @@ export function GlassSurface({
         <View style={[StyleSheet.absoluteFill, { backgroundColor: fill }]} />
         {overlay}
       </View>
-      {!opaque && <GlassRim width={size.width} height={size.height} radius={r} />}
       {children}
     </View>
-  );
-}
-
-/** The lit rim: a bright specular edge top-left and bottom-right, a dim band between, a top sheen. */
-export function GlassRim({ width, height, radius, strength = 1 }: { width: number; height: number; radius: number; strength?: number }) {
-  const c = useColors();
-  const dark = useScheme() === 'dark';
-  const id = useId().replace(/[^a-zA-Z0-9]/g, '');
-  if (!width || !height) return null;
-  const r = Math.min(radius, height / 2, width / 2);
-  return (
-    <Svg pointerEvents="none" width={width} height={height} style={StyleSheet.absoluteFill}>
-      <Defs>
-        <LinearGradient id={`rim${id}`} x1="0%" y1="0%" x2="100%" y2="100%">
-          <Stop offset="0%" stopColor={c.rimBright} stopOpacity={strength} />
-          <Stop offset="40%" stopColor={c.rimDim} stopOpacity={strength} />
-          <Stop offset="70%" stopColor={c.rimDim} stopOpacity={strength} />
-          <Stop offset="100%" stopColor={c.rimBright} stopOpacity={0.65 * strength} />
-        </LinearGradient>
-        <LinearGradient id={`sheen${id}`} x1="0%" y1="0%" x2="0%" y2="100%">
-          <Stop offset="0%" stopColor="#FFFFFF" stopOpacity={(dark ? 0.07 : 0.2) * strength} />
-          <Stop offset="55%" stopColor="#FFFFFF" stopOpacity={0} />
-        </LinearGradient>
-      </Defs>
-      <Rect x={0} y={0} width={width} height={height} rx={r} fill={`url(#sheen${id})`} />
-      <Rect x={0.5} y={0.5} width={width - 1} height={height - 1} rx={Math.max(0, r - 0.5)} fill="none" stroke={c.rimEdge} strokeWidth={1} />
-      <Rect x={1.25} y={1.25} width={width - 2.5} height={height - 2.5} rx={Math.max(0, r - 1.25)} fill="none" stroke={`url(#rim${id})`} strokeWidth={1.25} />
-    </Svg>
   );
 }

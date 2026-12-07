@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { TAB_BAR_HEIGHT } from '@/components/navigation/GlassTabBar';
 import { BottomSheet } from '@/components/ui/BottomSheet';
-import { GlassSurface } from '@/components/ui/GlassSurface';
 import { ListRow } from '@/components/ui/ListRow';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
@@ -18,12 +17,13 @@ import { useT } from '@/lib/i18n';
 import { CURRENCIES, formatMoney, minorToInput, parseAmount, type Currency } from '@/lib/money';
 import { supabase } from '@/lib/supabase';
 import { usePrefs, type Language, type ThemePref } from '@/stores/prefs';
-import { space } from '@/theme';
+import { space, useColors } from '@/theme';
 
 type Sheet = 'currency' | 'budget' | null;
 
 export default function Profile() {
   const { t, lang } = useT();
+  const c = useColors();
   const { session } = useAuth();
   const account = useAccount();
   const update = useUpdateAccount();
@@ -104,7 +104,7 @@ export default function Profile() {
           ]}
         />
       </View>
-      <GlassSurface style={styles.group}>
+      <View style={[styles.group, { backgroundColor: c.surface }]}>
         <ListRow icon={Coins} label={t('setup.currency')} value={currency} onPress={() => setSheet('currency')} />
         <ListRow
           icon={Wallet}
@@ -117,15 +117,15 @@ export default function Profile() {
           }}
           last
         />
-      </GlassSurface>
+      </View>
 
       <Text variant="footnote" color="textSecondary" style={styles.groupLabel}>
         {t('profile.account')}
       </Text>
-      <GlassSurface style={styles.group}>
+      <View style={[styles.group, { backgroundColor: c.surface }]}>
         <ListRow icon={LogOut} label={t('profile.signOut')} onPress={() => supabase.auth.signOut()} />
         <ListRow icon={Trash2} label={deleting ? '…' : t('profile.delete')} tone="danger" onPress={deleting ? undefined : confirmDelete} last />
-      </GlassSurface>
+      </View>
 
       <SelectSheet<Currency>
         visible={sheet === 'currency'}
@@ -155,7 +155,7 @@ export default function Profile() {
 
 const styles = StyleSheet.create({
   groupLabel: { marginTop: space.xxl, marginBottom: space.sm, marginLeft: space.lg, textTransform: 'uppercase' },
-  group: { paddingVertical: space.xs },
+  group: { borderRadius: 20, paddingVertical: space.xs },
   controls: { gap: space.sm },
   controlLabel: { marginLeft: space.lg, marginTop: space.sm },
   sheetBody: { paddingHorizontal: space.xl, gap: space.lg, paddingTop: space.sm },

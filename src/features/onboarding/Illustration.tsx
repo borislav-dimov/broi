@@ -1,6 +1,5 @@
 import { ArrowDown, ReceiptText, ScanLine, ShoppingBasket } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
-import { GlassSurface } from '@/components/ui/GlassSurface';
 import { Text } from '@/components/ui/Text';
 import { brand } from '@/config/brand';
 import { space, useColors } from '@/theme';
@@ -8,6 +7,7 @@ import { space, useColors } from '@/theme';
 /** Abstract, data-free interface sketches for each onboarding slide. */
 export function Illustration({ index }: { index: number }) {
   const c = useColors();
+  const card = { backgroundColor: c.surface, borderColor: c.border, borderWidth: StyleSheet.hairlineWidth, boxShadow: '0px 6px 20px rgba(17,19,24,0.06)' };
   const line = (w: number | `${number}%`, strong?: boolean) => (
     <View style={[styles.line, { width: w, backgroundColor: strong ? c.text : c.border }]} />
   );
@@ -16,10 +16,9 @@ export function Illustration({ index }: { index: number }) {
     return (
       <View style={styles.center} importantForAccessibility="no-hide-descendants">
         {[2, 1, 0].map((i) => (
-          <GlassSurface
+          <View
             key={i}
-            radius={18}
-            style={[styles.receipt, { transform: [{ translateY: -i * 14 }, { scale: 1 - i * 0.06 }], opacity: 1 - i * 0.3 }]}
+            style={[styles.receipt, card, { transform: [{ translateY: -i * 14 }, { scale: 1 - i * 0.06 }], opacity: 1 - i * 0.3 }]}
           >
             <ReceiptText size={20} color={c.accent} strokeWidth={1.8} />
             {line('70%', true)}
@@ -27,35 +26,35 @@ export function Illustration({ index }: { index: number }) {
             {line('55%')}
             <View style={[styles.divider, { backgroundColor: c.border }]} />
             {line('40%', true)}
-          </GlassSurface>
+          </View>
         ))}
       </View>
     );
 
   if (index === 1)
     return (
-      <GlassSurface radius={28} style={styles.panel} importantForAccessibility="no-hide-descendants">
+      <View style={[styles.panel, card]} importantForAccessibility="no-hide-descendants">
         {[90, 62, 45, 28].map((w, i) => (
           <View key={w} style={styles.barRow}>
             <View style={[styles.dot, { backgroundColor: i === 0 ? c.accent : c.accentSoft }]} />
             <View style={[styles.bar, { width: `${w}%`, backgroundColor: i === 0 ? c.accent : c.accentSoft }]} />
           </View>
         ))}
-      </GlassSurface>
+      </View>
     );
 
   if (index === 2)
     return (
       <View style={styles.center} importantForAccessibility="no-hide-descendants">
-        <GlassSurface radius={20} style={styles.product}>
+        <View style={[styles.product, card]}>
           <ShoppingBasket size={20} color={c.textSecondary} strokeWidth={1.8} />
           {line('50%')}
-        </GlassSurface>
+        </View>
         <ArrowDown size={22} color={c.textSecondary} style={{ marginVertical: space.md }} />
-        <GlassSurface radius={20} style={[styles.product, { borderWidth: 1.5, borderColor: c.savings }]}>
+        <View style={[styles.product, card, { borderWidth: 1.5, borderColor: c.savings }]}>
           <ShoppingBasket size={20} color={c.savings} strokeWidth={1.8} />
           {line('50%')}
-        </GlassSurface>
+        </View>
       </View>
     );
 
@@ -78,10 +77,11 @@ const styles = StyleSheet.create({
     width: 190,
     padding: space.lg,
     gap: space.sm + 2,
+    borderRadius: 18,
   },
   line: { height: 8, borderRadius: 4 },
   divider: { height: StyleSheet.hairlineWidth, marginVertical: 2 },
-  panel: { width: 250, padding: space.xl, gap: space.lg },
+  panel: { width: 250, padding: space.xl, gap: space.lg, borderRadius: 28 },
   barRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   dot: { width: 10, height: 10, borderRadius: 5 },
   bar: { height: 10, borderRadius: 5 },
@@ -91,6 +91,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.md,
     padding: space.lg,
+    borderRadius: 20,
   },
   mark: { width: 88, height: 88, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
 });

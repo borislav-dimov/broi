@@ -136,7 +136,7 @@ export function GlassPressable({
             <Svg width={LIGHT} height={LIGHT}>
               <Defs>
                 <RadialGradient id="press" cx="50%" cy="50%" r="50%">
-                  <Stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.45} />
+                  <Stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.3} />
                   <Stop offset="100%" stopColor="#FFFFFF" stopOpacity={0} />
                 </RadialGradient>
               </Defs>

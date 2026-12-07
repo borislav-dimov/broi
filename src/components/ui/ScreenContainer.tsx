@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { space } from '@/theme';
-import { AmbientBackdrop } from './AmbientBackdrop';
+import { space, useColors } from '@/theme';
 
 type Props = {
   children: ReactNode;
@@ -11,16 +10,19 @@ type Props = {
   bottomInset?: number;
   contentStyle?: ViewStyle;
   footer?: ReactNode;
+  /** Drawn behind the content, fixed (e.g. a header glow). */
+  backdrop?: ReactNode;
 };
 
 /** Edge-to-edge screen with safe areas and keyboard-aware layout. */
-export function ScreenContainer({ children, scroll = true, bottomInset = 0, contentStyle, footer }: Props) {
+export function ScreenContainer({ children, scroll = true, bottomInset = 0, contentStyle, footer, backdrop }: Props) {
+  const c = useColors();
   const insets = useSafeAreaInsets();
   const padding = { paddingTop: insets.top + space.lg, paddingHorizontal: space.xl };
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={styles.flex}>
-      <AmbientBackdrop />
+    <KeyboardAvoidingView behavior="padding" style={[styles.flex, { backgroundColor: c.background }]}>
+      {backdrop}
       {scroll ? (
         <ScrollView
           style={styles.flex}
