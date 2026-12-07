@@ -1,4 +1,4 @@
-# papr.
+# broi.
 
 Receipt and spending app for iOS and Android (Expo SDK 58, React Native 0.88, Expo Router, Supabase).
 
@@ -28,9 +28,9 @@ cp .env.example .env    # then fill in the two EXPO_PUBLIC_ values
 2. Deploy account deletion: `supabase functions deploy delete-account`.
    It reads `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from the Edge runtime. They are never in the app.
 3. Auth → URL configuration: add these redirect URLs:
-   - `papr://auth-callback`
-   - `exp+papr://**` and `exp://**` (dev builds)
-4. Auth → Email: keep "Confirm email" on. Confirmation and reset links open `papr://auth-callback` (PKCE), which signs the user in. Open them on the device that started the flow.
+   - `broi://auth-callback`
+   - `exp+broi://**` and `exp://**` (dev builds)
+4. Auth → Email: keep "Confirm email" on. Confirmation and reset links open `broi://auth-callback` (PKCE), which signs the user in. Open them on the device that started the flow.
 
 `supabase/config.toml` holds the same auth settings for `supabase start` (local stack).
 

@@ -109,7 +109,7 @@ export const en = {
 
   'scan.title': 'Scan',
   'scan.placeholder.title': 'Receipt scanning is on its way',
-  'scan.placeholder.body': 'Soon you’ll capture a receipt with your camera and papr. will read the items for you.',
+  'scan.placeholder.body': 'Soon you’ll capture a receipt with your camera and broi. will read the items for you.',
 
   'profile.title': 'Profile',
   'profile.preferences': 'Preferences',

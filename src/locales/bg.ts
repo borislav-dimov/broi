@@ -111,7 +111,7 @@ export const bg: Record<keyof typeof en, string> = {
 
   'scan.title': 'Сканиране',
   'scan.placeholder.title': 'Сканирането на бележки предстои',
-  'scan.placeholder.body': 'Скоро ще снимате бележка с камерата и papr. ще разчете продуктите вместо вас.',
+  'scan.placeholder.body': 'Скоро ще снимате бележка с камерата и broi. ще разчете продуктите вместо вас.',
 
   'profile.title': 'Профил',
   'profile.preferences': 'Предпочитания',

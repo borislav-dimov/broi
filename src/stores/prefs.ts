@@ -26,7 +26,7 @@ export const usePrefs = create<Prefs>()(
       set: (p) => set(p),
     }),
     {
-      name: 'papr-prefs',
+      name: 'broi-prefs',
       storage: createJSONStorage(() => AsyncStorage),
       partialize: ({ set: _, ...rest }) => rest,
     },
