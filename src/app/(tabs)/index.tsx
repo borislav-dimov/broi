@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
 import { BarChart3, ReceiptText, ScanLine, UserRound, type LucideIcon } from 'lucide-react-native';
-import type { ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { ReceiptRow } from '@/components/finance/ReceiptRow';
 import { TAB_BAR_HEIGHT } from '@/components/navigation/GlassTabBar';
 import { AnimatedAmount } from '@/components/ui/AnimatedAmount';
+import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
@@ -151,27 +151,6 @@ function RoundAction({ icon: Icon, label, onPress }: { icon: LucideIcon; label: 
   );
 }
 
-function Card({ title, action, children }: { title: string; action?: { label: string; onPress: () => void }; children: ReactNode }) {
-  const c = useColors();
-  return (
-    <View style={[styles.card, { backgroundColor: c.surface }]}>
-      <View style={styles.cardHead}>
-        <Text variant="headline" accessibilityRole="header">
-          {title}
-        </Text>
-        {action && (
-          <SpringPressable onPress={action.onPress} accessibilityLabel={action.label} style={styles.seeAll}>
-            <Text variant="callout" color="accent">
-              {action.label}
-            </Text>
-          </SpringPressable>
-        )}
-      </View>
-      {children}
-    </View>
-  );
-}
-
 function Retry({ onPress }: { onPress: () => void }) {
   const { t } = useT();
   return (
@@ -199,9 +178,6 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', justifyContent: 'center', gap: space.xxl, marginBottom: space.xxl },
   action: { alignItems: 'center', gap: space.sm, minWidth: 80 },
   circle: { width: 66, height: 66, borderRadius: 33, alignItems: 'center', justifyContent: 'center' },
-  card: { borderRadius: 30, paddingHorizontal: space.xl, paddingTop: space.xl - 4, paddingBottom: space.md, marginBottom: space.lg },
-  cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 32 },
-  seeAll: { minHeight: 44, justifyContent: 'center', paddingLeft: space.lg },
   skeletonList: { height: 120, borderRadius: radius.md, marginVertical: space.md },
   retry: { paddingVertical: space.md, alignItems: 'center', gap: space.xs },
 });

@@ -27,3 +27,28 @@ export type ReceiptRow = {
   status: ReceiptStatus;
   merchant: { name: string } | null;
 };
+
+export type ReceiptItem = {
+  id: string;
+  name_original: string;
+  name_normalized: string | null;
+  quantity: number;
+  unit_price_minor: number;
+  total_price_minor: number;
+  category: { name: string } | null;
+};
+
+export type ReceiptDetail = ReceiptRow & {
+  subtotal_minor: number | null;
+  tax_minor: number | null;
+  discount_minor: number | null;
+  items: ReceiptItem[];
+};
+
+/** An item with the receipt it came from, for the per-category list. */
+export type CategoryItem = ReceiptItem & { receipt: { id: string; purchased_at: string; currency: string; merchant: { name: string } | null } };
+
+export type RecurringItem = { item_key: string; purchases: number; last_unit_price_minor: number; currency: string; last_bought_at: string };
+
+export type Offer = { store: string; location: string; price_minor: number; currency: string; same_product: boolean; url: string | null };
+export type OffersResult = { offers: Offer[]; sources: { uri: string; title: string }[]; checked_at: string };

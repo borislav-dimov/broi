@@ -84,6 +84,7 @@ function RootNavigator() {
           </Stack.Protected>
           <Stack.Protected guard={signedIn && setupDone}>
             <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+            <Stack.Screen name="receipt/[id]" />
           </Stack.Protected>
           <Stack.Protected guard={signedIn}>
             <Stack.Screen name="reset-password" options={{ presentation: 'modal' }} />

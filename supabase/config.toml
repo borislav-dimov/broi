@@ -10,3 +10,9 @@ enable_confirmations = true
 
 [functions.delete-account]
 verify_jwt = true
+
+[functions.scan-receipt]
+verify_jwt = true
+
+[functions.find-offers]
+verify_jwt = true

@@ -1,4 +1,6 @@
+import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
+import { SpringPressable } from '@/components/ui/SpringPressable';
 import { Text } from '@/components/ui/Text';
 import { useT } from '@/lib/i18n';
 import { formatMoney, intlLocale } from '@/lib/money';
@@ -12,11 +14,12 @@ export function ReceiptRow({ receipt, last }: { receipt: Row; last?: boolean }) 
   const date = new Intl.DateTimeFormat(intlLocale(lang), { day: 'numeric', month: 'short' }).format(new Date(receipt.purchased_at));
   const status = receipt.status === 'pending' ? t('receipts.status.pending') : receipt.status === 'failed' ? t('receipts.status.failed') : null;
   const merchant = receipt.merchant?.name ?? t('receipts.unknownMerchant');
-  const amount = formatMoney(receipt.total_minor, receipt.currency, lang);
+  const amount = receipt.status === 'processed' ? formatMoney(receipt.total_minor, receipt.currency, lang) : '—';
 
   return (
-    <View
-      accessible
+    <SpringPressable
+      pressedScale={0.985}
+      onPress={() => router.push({ pathname: '/receipt/[id]', params: { id: receipt.id } })}
       accessibilityLabel={`${merchant}, ${date}, ${amount}${status ? `, ${status}` : ''}`}
       style={[styles.row, !last && { borderBottomColor: c.border, borderBottomWidth: StyleSheet.hairlineWidth }]}
     >
@@ -31,7 +34,7 @@ export function ReceiptRow({ receipt, last }: { receipt: Row; last?: boolean }) 
       <Text variant="callout" numeric>
         {amount}
       </Text>
-    </View>
+    </SpringPressable>
   );
 }
 

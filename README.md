@@ -25,7 +25,12 @@ cp .env.example .env    # then fill in the two EXPO_PUBLIC_ values
 1. Apply the schema: `supabase link --project-ref <ref>` then `supabase db push`
    (or run every file in `supabase/migrations/` in the SQL editor, in filename order).
    This creates the tables, RLS policies, the new-user trigger and the private `receipts` storage bucket.
-2. Deploy account deletion: `supabase functions deploy delete-account`.
+2. Deploy the functions and set the Gemini key (server-side only, never in `.env`):
+   ```bash
+   supabase secrets set GEMINI_API_KEY=your-key        # optional: GEMINI_MODEL (default gemini-3.8-flash)
+   supabase functions deploy delete-account scan-receipt find-offers
+   ```
+   `scan-receipt` reads uploaded receipt photos; `find-offers` uses Google Search grounding to look for cheaper prices on products bought on 3+ receipts in 90 days (cached 7 days per product).
    It reads `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from the Edge runtime. They are never in the app.
 3. Auth → URL configuration: add these redirect URLs:
    - `broi://auth-callback`
@@ -89,7 +94,7 @@ src/lib/            supabase client (chunked SecureStore session), i18n, money, 
 src/locales/        en.ts, bg.ts (bg is type-checked against en, so a missing key fails tsc)
 src/stores/prefs.ts Zustand + AsyncStorage: onboarding flag, language, theme (non-sensitive only)
 src/theme/          colour tokens, type scale, spacing
-supabase/           migrations, functions/delete-account, tests/rls-check.mjs
+supabase/           migrations, functions (delete-account, scan-receipt, find-offers), tests/rls-check.mjs
 ```
 
 ## Money rules

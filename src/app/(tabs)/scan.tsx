@@ -1,23 +1,77 @@
+import * as ImagePicker from 'expo-image-picker';
+import { router } from 'expo-router';
 import { ScanLine } from 'lucide-react-native';
-import { View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, StyleSheet, View } from 'react-native';
 import { TAB_BAR_HEIGHT } from '@/components/navigation/GlassTabBar';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
 import { Text } from '@/components/ui/Text';
+import { useScanReceipt } from '@/features/receipts/api';
+import { useAccount } from '@/features/settings/api';
+import { errorKey } from '@/lib/errors';
 import { useT } from '@/lib/i18n';
-import { space } from '@/theme';
+import { space, useColors } from '@/theme';
 
-// Placeholder: camera capture and OCR arrive in a later milestone.
+const OPTIONS: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.7 };
+
 export default function Scan() {
   const { t } = useT();
+  const c = useColors();
+  const account = useAccount();
+  const scan = useScanReceipt();
+
+  const run = (picked: ImagePicker.ImagePickerResult) => {
+    const asset = picked.assets?.[0];
+    if (picked.canceled || !asset) return;
+    scan.mutate(
+      { asset, currency: account.data?.settings?.currency ?? 'EUR' },
+      { onSuccess: (id) => router.push({ pathname: '/receipt/[id]', params: { id } }), onError: (e) => Alert.alert(t(errorKey(e))) },
+    );
+  };
+
+  const takePhoto = async () => {
+    let perm = await ImagePicker.getCameraPermissionsAsync();
+    if (!perm.granted && perm.canAskAgain) perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted)
+      return Alert.alert(t('perm.cameraDenied'), t('perm.cameraDeniedBody'), [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('perm.openSettings'), onPress: () => void Linking.openSettings() },
+      ]);
+    run(await ImagePicker.launchCameraAsync(OPTIONS));
+  };
+
   return (
     <ScreenContainer scroll={false} contentStyle={{ paddingBottom: TAB_BAR_HEIGHT + space.xxl }}>
       <Text variant="title" accessibilityRole="header">
         {t('scan.title')}
       </Text>
-      <View style={{ flex: 1, justifyContent: 'center' }}>
-        <EmptyState icon={ScanLine} title={`${t('scan.placeholder.title')} · ${t('common.comingSoon')}`} body={t('scan.placeholder.body')} />
+      <View style={styles.center}>
+        <View style={[styles.mark, { backgroundColor: c.lensRest }]}>
+          {scan.isPending ? <ActivityIndicator color={c.accent} size="large" /> : <ScanLine size={44} color={c.accent} strokeWidth={1.6} />}
+        </View>
+        <Text variant="headline" style={styles.text} accessibilityLiveRegion="polite">
+          {scan.isPending ? t('scan.reading') : t('scan.title')}
+        </Text>
+        <Text variant="callout" color="textSecondary" style={styles.text}>
+          {scan.isPending ? t('scan.readingBody') : t('scan.body')}
+        </Text>
+      </View>
+      <View style={styles.buttons}>
+        <PrimaryButton title={t('scan.camera')} onPress={takePhoto} loading={scan.isPending} />
+        <PrimaryButton
+          title={t('scan.library')}
+          variant="secondary"
+          disabled={scan.isPending}
+          onPress={async () => run(await ImagePicker.launchImageLibraryAsync(OPTIONS))}
+        />
       </View>
     </ScreenContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, paddingHorizontal: space.lg },
+  mark: { width: 112, height: 112, borderRadius: 56, alignItems: 'center', justifyContent: 'center', marginBottom: space.md },
+  text: { textAlign: 'center', maxWidth: 320 },
+  buttons: { gap: space.md },
+});

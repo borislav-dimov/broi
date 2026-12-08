@@ -47,5 +47,19 @@ const upd = await as(B, `update receipts set total_minor = 0 where id = '${r}'`)
 console.log('B update A receipt affected rows:', upd.affectedRows);
 await as(A, `delete from merchants where id = '${m}'`);
 console.log('receipt after merchant delete:', (await as(A, `select merchant_id, owner_id is not null as owner_kept from receipts`)).rows);
+// Recurring items: 3 processed receipts with the same product -> visible to A only.
+for (const [i, price] of [[3, 250], [2, 240], [1, 230]]) {
+  const id = (await as(A, `insert into receipts (purchased_at, currency, total_minor, status) values (now() - interval '${i} days', 'EUR', ${price}, 'processed') returning id`)).rows[0].id;
+  await as(A, `insert into receipt_items (receipt_id, name_original, name_normalized, unit_price_minor, total_price_minor) values ('${id}', 'MLK', 'milk 1l', ${price}, ${price})`);
+}
+const rec = (await as(A, `select item_key, purchases, last_unit_price_minor from recurring_items`)).rows;
+console.log('A recurring:', rec);
+if (rec[0]?.purchases !== 3 || Number(rec[0]?.last_unit_price_minor) !== 230) { console.log('FAIL: recurring view'); process.exitCode = 1; }
+const bRec = (await as(B, `select count(*) from recurring_items`)).rows[0].count;
+console.log('B sees A recurring:', bRec);
+if (Number(bRec) !== 0) { console.log('FAIL: recurring leak'); process.exitCode = 1; }
+await as(A, `insert into price_offers (item_key, offers) values ('milk 1l', '[]')`);
+console.log('B sees A offers:', (await as(B, `select count(*) from price_offers`)).rows[0].count);
+await expectFail(B, `insert into price_offers (owner_id, item_key) values ('${A}', 'x')`, 'B writes A offers');
 await db.exec(`reset role; delete from auth.users where id = '${A}'`);
 console.log('rows left for A after account delete:', (await db.query(`select (select count(*) from receipts) r, (select count(*) from receipt_items) i, (select count(*) from profiles where user_id='${A}') p`)).rows);
