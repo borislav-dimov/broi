@@ -46,6 +46,14 @@ const config: ExpoConfig = {
       },
     ],
     [
+      'expo-camera',
+      {
+        cameraPermission: 'broi. uses the camera to photograph your receipts so it can read the items and prices for you.',
+        recordAudioAndroid: false,
+        barcodeScannerEnabled: false,
+      },
+    ],
+    [
       'expo-location',
       { locationWhenInUsePermission: 'broi. uses your approximate location to find stores near you that sell the products you buy regularly for less.' },
     ],

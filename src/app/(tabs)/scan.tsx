@@ -1,12 +1,14 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { ScanLine } from 'lucide-react-native';
+import { useState } from 'react';
 import { ActivityIndicator, Alert, Linking, StyleSheet, View } from 'react-native';
 import { TAB_BAR_HEIGHT } from '@/components/navigation/GlassTabBar';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
 import { Text } from '@/components/ui/Text';
 import { useScanReceipt } from '@/features/receipts/api';
+import { ReceiptCamera } from '@/features/receipts/ReceiptCamera';
 import { useAccount } from '@/features/settings/api';
 import { errorKey } from '@/lib/errors';
 import { useT } from '@/lib/i18n';
@@ -19,15 +21,13 @@ export default function Scan() {
   const c = useColors();
   const account = useAccount();
   const scan = useScanReceipt();
+  const [camera, setCamera] = useState(false);
 
-  const run = (picked: ImagePicker.ImagePickerResult) => {
-    const asset = picked.assets?.[0];
-    if (picked.canceled || !asset) return;
+  const run = (uri: string) =>
     scan.mutate(
-      { asset, currency: account.data?.settings?.currency ?? 'EUR' },
+      { uri, currency: account.data?.settings?.currency ?? 'EUR' },
       { onSuccess: (id) => router.push({ pathname: '/receipt/[id]', params: { id } }), onError: (e) => Alert.alert(t(errorKey(e))) },
     );
-  };
 
   const takePhoto = async () => {
     let perm = await ImagePicker.getCameraPermissionsAsync();
@@ -37,7 +37,7 @@ export default function Scan() {
         { text: t('common.cancel'), style: 'cancel' },
         { text: t('perm.openSettings'), onPress: () => void Linking.openSettings() },
       ]);
-    run(await ImagePicker.launchCameraAsync(OPTIONS));
+    setCamera(true);
   };
 
   return (
@@ -62,9 +62,20 @@ export default function Scan() {
           title={t('scan.library')}
           variant="secondary"
           disabled={scan.isPending}
-          onPress={async () => run(await ImagePicker.launchImageLibraryAsync(OPTIONS))}
+          onPress={async () => {
+            const picked = await ImagePicker.launchImageLibraryAsync(OPTIONS);
+            if (!picked.canceled && picked.assets[0]) run(picked.assets[0].uri);
+          }}
         />
       </View>
+      <ReceiptCamera
+        visible={camera}
+        onClose={() => setCamera(false)}
+        onPhoto={(uri) => {
+          setCamera(false);
+          run(uri);
+        }}
+      />
     </ScreenContainer>
   );
 }

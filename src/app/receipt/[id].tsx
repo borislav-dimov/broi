@@ -1,7 +1,8 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ReceiptText, TriangleAlert } from 'lucide-react-native';
-import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
-import { ItemRow } from '@/components/finance/ItemRow';
+import { useState, type ComponentProps, type ReactNode } from 'react';
+import { ActivityIndicator, Alert, Platform, StyleSheet, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
@@ -34,6 +35,7 @@ export default function ReceiptScreen() {
 
   const money = (m: number) => formatMoney(m, r?.currency ?? 'EUR', lang);
   const title = r?.merchant?.name ?? t('receipt.title');
+  const when = r ? new Intl.DateTimeFormat(intlLocale(lang), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(r.purchased_at)) : '';
 
   return (
     <ScreenContainer>
@@ -46,12 +48,16 @@ export default function ReceiptScreen() {
         <EmptyState icon={ReceiptText} title={t('receipt.notFound')} body="" />
       ) : (
         <>
-          <Text variant="title" accessibilityRole="header">
-            {title}
-          </Text>
-          <Text variant="callout" color="textSecondary" style={styles.date}>
-            {new Intl.DateTimeFormat(intlLocale(lang), { dateStyle: 'long', timeStyle: 'short' }).format(new Date(r.purchased_at))}
-          </Text>
+          {r.status !== 'processed' && (
+            <>
+              <Text variant="title" accessibilityRole="header">
+                {title}
+              </Text>
+              <Text variant="callout" color="textSecondary" style={styles.date}>
+                {when}
+              </Text>
+            </>
+          )}
 
           {isScanning(r) && (
             <View style={styles.status} accessibilityLiveRegion="polite">
@@ -74,19 +80,35 @@ export default function ReceiptScreen() {
           )}
 
           {r.status === 'processed' && (
-            <>
-              <Card title={t('receipt.items')}>
-                {r.items.map((it, i) => (
-                  <ItemRow key={it.id} item={it} money={money} last={i === r.items.length - 1} />
-                ))}
-              </Card>
-              <Card>
-                {r.subtotal_minor !== null && <Line label={t('receipt.subtotal')} value={money(r.subtotal_minor)} />}
-                {r.tax_minor !== null && <Line label={t('receipt.tax')} value={money(r.tax_minor)} />}
-                {!!r.discount_minor && <Line label={t('receipt.discount')} value={`−${money(r.discount_minor)}`} />}
-                <Line label={t('receipt.total')} value={money(r.total_minor)} strong />
-              </Card>
-            </>
+            <Paper>
+              <Mono style={[styles.center, styles.merchant]} numberOfLines={2}>
+                {title.toUpperCase()}
+              </Mono>
+              <Mono style={[styles.center, styles.muted]}>{when}</Mono>
+              <Rule />
+              {r.items.map((it) => {
+                const qty = Number(it.quantity);
+                return (
+                  <View key={it.id} style={styles.item} accessible accessibilityLabel={`${it.name_original}, ${money(it.total_price_minor)}`}>
+                    <Mono numberOfLines={2}>{it.name_original}</Mono>
+                    <View style={styles.row}>
+                      <Mono style={styles.muted}>{qty !== 1 ? `  ${qty} × ${money(it.unit_price_minor)}` : ''}</Mono>
+                      <Mono>{money(it.total_price_minor)}</Mono>
+                    </View>
+                  </View>
+                );
+              })}
+              <Rule />
+              {r.subtotal_minor !== null && <Line label={t('receipt.subtotal')} value={money(r.subtotal_minor)} />}
+              {r.tax_minor !== null && <Line label={t('receipt.tax')} value={money(r.tax_minor)} />}
+              {!!r.discount_minor && <Line label={t('receipt.discount')} value={`−${money(r.discount_minor)}`} />}
+              <Line label={t('receipt.total')} value={money(r.total_minor)} strong />
+              <Rule />
+              <Mono style={[styles.center, styles.muted]}>
+                {t('receipt.count', { n: r.items.length })} · #{r.id.slice(0, 8).toUpperCase()}
+              </Mono>
+              <Mono style={[styles.center, styles.brand]}>broi.</Mono>
+            </Paper>
           )}
 
           <PrimaryButton title={t('receipt.delete')} variant="destructive" loading={del.isPending} onPress={confirmDelete} style={styles.delete} />
@@ -98,13 +120,48 @@ export default function ReceiptScreen() {
 
 function Line({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <View style={styles.line}>
-      <Text variant={strong ? 'headline' : 'callout'} color={strong ? 'text' : 'textSecondary'}>
-        {label}
-      </Text>
-      <Text variant={strong ? 'headline' : 'callout'} numeric>
-        {value}
-      </Text>
+    <View style={styles.row}>
+      <Mono style={strong ? styles.total : styles.muted}>{label.toUpperCase()}</Mono>
+      <Mono style={strong && styles.total}>{value}</Mono>
+    </View>
+  );
+}
+
+// Thermal-paper look: always white paper and dark ink, in light and dark mode alike.
+const PAPER = '#FFFFFC';
+const INK = '#1C1C1E';
+const MONO = Platform.select({ ios: 'Menlo', default: 'monospace' });
+const TOOTH = 12;
+
+function Mono({ style, ...rest }: ComponentProps<typeof Text>) {
+  return <Text variant="footnote" numeric style={[styles.mono, style]} {...rest} />;
+}
+
+function Rule() {
+  return <View style={styles.rule} />;
+}
+
+/** Torn zigzag edge, drawn to the paper's measured width. */
+function Edge({ width, flip }: { width: number; flip?: boolean }) {
+  const n = Math.max(1, Math.round(width / TOOTH));
+  const w = width / n;
+  let d = `M0 ${flip ? 0 : TOOTH / 2}`;
+  for (let i = 0; i < n; i++) d += ` L${i * w + w / 2} ${flip ? TOOTH / 2 : 0} L${(i + 1) * w} ${flip ? 0 : TOOTH / 2}`;
+  d += flip ? ` L${width} 0 Z` : ` L${width} ${TOOTH / 2} L0 ${TOOTH / 2} Z`;
+  return (
+    <Svg width={width} height={TOOTH / 2}>
+      <Path d={d} fill={PAPER} />
+    </Svg>
+  );
+}
+
+function Paper({ children }: { children: ReactNode }) {
+  const [width, setWidth] = useState(0);
+  return (
+    <View style={styles.paperWrap} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {width > 0 && <Edge width={width} />}
+      <View style={styles.paper}>{children}</View>
+      {width > 0 && <Edge width={width} flip />}
     </View>
   );
 }
@@ -114,6 +171,16 @@ const styles = StyleSheet.create({
   date: { marginTop: space.xs, marginBottom: space.xl },
   status: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.lg },
   failed: { alignItems: 'center', gap: space.sm, paddingBottom: space.md },
-  line: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: space.sm },
+  paperWrap: { marginTop: space.sm, marginBottom: space.lg, filter: [{ dropShadow: { offsetX: 0, offsetY: 6, standardDeviation: 12, color: 'rgba(17,19,24,0.12)' } }] },
+  paper: { backgroundColor: PAPER, paddingHorizontal: space.xl, paddingVertical: space.lg },
+  mono: { fontFamily: MONO, color: INK, letterSpacing: 0 },
+  muted: { color: '#6E6E73' },
+  center: { textAlign: 'center' },
+  merchant: { fontSize: 17, lineHeight: 22, fontWeight: '700' },
+  brand: { fontWeight: '700', marginTop: space.md, fontSize: 15 },
+  rule: { borderBottomWidth: 1, borderStyle: 'dashed', borderColor: '#B8B8BD', marginVertical: space.md },
+  item: { paddingVertical: 3 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, paddingVertical: 2 },
+  total: { fontSize: 18, lineHeight: 24, fontWeight: '700', color: INK },
   delete: { marginTop: space.md },
 });

@@ -22,7 +22,7 @@ export const usePrefs = create<Prefs>()(
     (set) => ({
       onboardingDone: false,
       language: deviceLanguage,
-      theme: 'system',
+      theme: 'light',
       set: (p) => set(p),
     }),
     {

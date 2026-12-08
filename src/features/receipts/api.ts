@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
 import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import type { ImagePickerAsset } from 'expo-image-picker';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { approxLocation } from '@/features/permissions/PermissionPrimer';
 import { supabase } from '@/lib/supabase';
@@ -178,11 +177,11 @@ export function useScanReceipt() {
   const qc = useQueryClient();
   const { session } = useAuth();
   return useMutation({
-    mutationFn: async ({ asset, currency }: { asset: ImagePickerAsset; currency: string }) => {
+    mutationFn: async ({ uri, currency }: { uri: string; currency: string }) => {
       const userId = session!.user.id;
       const id = Crypto.randomUUID();
       // Always upload a plain JPEG of readable size: camera files can be HEIC or very large, which Gemini rejects.
-      const ref = await ImageManipulator.manipulate(asset.uri, { maxWidth: 1600, maxHeight: 3200 }).renderAsync();
+      const ref = await ImageManipulator.manipulate(uri, { maxWidth: 1600, maxHeight: 3200 }).renderAsync();
       const jpeg = await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });
       const mime = 'image/jpeg';
       const path = `${userId}/${id}/${Crypto.randomUUID()}.jpg`;

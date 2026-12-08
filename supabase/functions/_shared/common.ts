@@ -61,11 +61,13 @@ export async function gemini(parts: Part[], schema: object, opts: { search?: boo
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    signal: AbortSignal.timeout(90_000),
+    // Stays under the edge function's 150 s wall-clock limit so we can still mark the receipt failed.
+    signal: AbortSignal.timeout(120_000),
     body: JSON.stringify({
       contents: [{ parts }],
       ...(opts.search && { tools: [{ google_search: {} }] }),
-      generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema, temperature: 0 },
+      // Reading a receipt needs little reasoning; the default (medium) thinking made scans exceed the timeout.
+      generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema, temperature: 0, thinkingConfig: { thinkingLevel: 'low' } },
     }),
   });
   // Google's error message names the problem (model, field); it never echoes the request content.

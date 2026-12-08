@@ -26,7 +26,9 @@ export const palettes = {
     lensRest: 'rgba(17,19,24,0.07)',
     // Flat content: gray capsules for fields, secondary buttons and round actions.
     field: '#EEF0F5',
-    heroTop: '#E4E9FB',
+    heroTop: '#DCE3FA',
+    // Soft lift for white controls sitting on the tinted home header.
+    raisedShadow: '0px 4px 14px rgba(40,56,120,0.10)',
   },
   dark: {
     background: '#0D1017',
@@ -50,6 +52,7 @@ export const palettes = {
     lensRest: 'rgba(255,255,255,0.12)',
     field: '#1D222E',
     heroTop: '#17244F',
+    raisedShadow: '0px 4px 14px rgba(0,0,0,0.35)',
   },
 } as const;
 

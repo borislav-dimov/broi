@@ -38,9 +38,9 @@ export default function Home() {
         <SpringPressable
           onPress={() => router.navigate('/profile')}
           accessibilityLabel={t('home.openProfile')}
-          style={[styles.avatar, { backgroundColor: c.field }]}
+          style={[styles.avatar, { backgroundColor: c.surface, boxShadow: c.raisedShadow }]}
         >
-          <UserRound size={22} color={c.text} />
+          <UserRound size={22} color={c.accent} />
         </SpringPressable>
         <View style={styles.flex}>
           <Text variant="callout" numberOfLines={1}>
@@ -122,7 +122,7 @@ function BudgetPill({ spent, budget, currency }: { spent: number; budget: number
   const ratio = budget > 0 ? Math.min(1, spent / budget) : 1;
   return (
     <View
-      style={[styles.pill, { backgroundColor: c.field }]}
+      style={[styles.pill, { backgroundColor: c.surface, boxShadow: c.raisedShadow }]}
       accessible
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: 100, now: Math.round(ratio * 100) }}
@@ -141,8 +141,8 @@ function RoundAction({ icon: Icon, label, onPress }: { icon: LucideIcon; label: 
   const c = useColors();
   return (
     <SpringPressable haptic onPress={onPress} accessibilityLabel={label} pressedScale={0.94} style={styles.action}>
-      <View style={[styles.circle, { backgroundColor: c.field }]}>
-        <Icon size={27} color={c.text} strokeWidth={1.9} />
+      <View style={[styles.circle, { backgroundColor: c.surface, boxShadow: c.raisedShadow }]}>
+        <Icon size={27} color={c.accent} strokeWidth={1.9} />
       </View>
       <Text variant="footnote" numberOfLines={1}>
         {label}
