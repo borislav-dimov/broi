@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
+import { File } from 'expo-file-system';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import type { ImagePickerAsset } from 'expo-image-picker';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { approxLocation } from '@/features/permissions/PermissionPrimer';
@@ -57,7 +59,7 @@ export function useReceipt(id: string) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('receipts')
-        .select(`${columns}, subtotal_minor, tax_minor, discount_minor, items:receipt_items(${itemColumns})`)
+        .select(`${columns}, created_at, subtotal_minor, tax_minor, discount_minor, items:receipt_items(${itemColumns})`)
         .eq('id', id)
         .order('created_at', { referencedTable: 'receipt_items' })
         .maybeSingle();
@@ -65,9 +67,13 @@ export function useReceipt(id: string) {
       return data as unknown as ReceiptDetail | null;
     },
     // Keep polling while the scanner is still working on it.
-    refetchInterval: (q) => (q.state.data?.status === 'pending' ? 3000 : false),
+    refetchInterval: (q) => (q.state.data && isScanning(q.state.data) ? 3000 : false),
   });
 }
+
+// A scan finishes well within this; older pending receipts were interrupted (app closed, crash).
+const SCAN_TIMEOUT = 3 * 60_000;
+export const isScanning = (r: { status: string; created_at: string }) => r.status === 'pending' && Date.now() - Date.parse(r.created_at) < SCAN_TIMEOUT;
 
 /** Category keys the user has items in. */
 export function useCategories() {
@@ -157,8 +163,15 @@ export async function functionErrorCode(e: unknown): Promise<string | undefined>
   return ((await res.json().catch(() => null)) as { error?: string } | null)?.error;
 }
 
-const scan = (receiptId: string) =>
-  supabase.functions.invoke('scan-receipt', { body: { receipt_id: receiptId, tz_offset_minutes: new Date().getTimezoneOffset() } });
+/** Runs the scanner. If the call fails (function missing, offline, crash) the receipt is marked failed so it never hangs on "pending". */
+async function scan(receiptId: string) {
+  const res = await supabase.functions.invoke('scan-receipt', { body: { receipt_id: receiptId, tz_offset_minutes: new Date().getTimezoneOffset() } });
+  if (res.error) {
+    if (__DEV__) console.warn('scan-receipt failed:', (await functionErrorCode(res.error)) ?? res.error.message);
+    await supabase.from('receipts').update({ status: 'failed' }).eq('id', receiptId).eq('status', 'pending');
+  }
+  return res;
+}
 
 /** Creates a pending receipt, uploads the photo privately, then has the server read it. Resolves to the receipt id. */
 export function useScanReceipt() {
@@ -168,9 +181,15 @@ export function useScanReceipt() {
     mutationFn: async ({ asset, currency }: { asset: ImagePickerAsset; currency: string }) => {
       const userId = session!.user.id;
       const id = Crypto.randomUUID();
-      const mime = asset.mimeType ?? 'image/jpeg';
-      const path = `${userId}/${id}/${Crypto.randomUUID()}.${mime.split('/')[1] ?? 'jpg'}`;
-      const bytes = await (await fetch(asset.uri)).arrayBuffer();
+      // Always upload a plain JPEG of readable size: camera files can be HEIC or very large, which Gemini rejects.
+      const ref = await ImageManipulator.manipulate(asset.uri, { maxWidth: 1600, maxHeight: 3200 }).renderAsync();
+      const jpeg = await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });
+      const mime = 'image/jpeg';
+      const path = `${userId}/${id}/${Crypto.randomUUID()}.jpg`;
+      // RN fetch() can't reliably read local files (it returned a "File not found" body), so read via expo-file-system.
+      const bytes = await new File(jpeg.uri).arrayBuffer();
+      const head = new Uint8Array(bytes, 0, Math.min(3, bytes.byteLength));
+      if (head[0] !== 0xff || head[1] !== 0xd8 || head[2] !== 0xff) throw new Error('Photo could not be read');
 
       const { error: rErr } = await supabase.from('receipts').insert({ id, purchased_at: new Date().toISOString(), currency, total_minor: 0, status: 'pending' });
       if (rErr) throw rErr;

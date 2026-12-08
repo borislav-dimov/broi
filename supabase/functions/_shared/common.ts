@@ -38,10 +38,16 @@ export function serve(name: string, handler: (req: Request) => Promise<Response>
       return await handler(req);
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.code }, e.status);
-      console.error(`${name} failed`);
+      logError(name, e);
       return json({ error: 'failed' }, 500);
     }
   });
+}
+
+/** Logs why something failed: error message/code only, never receipt or user data. */
+export function logError(name: string, e: unknown) {
+  const err = e as { message?: string; code?: string };
+  console.error(`${name} failed:`, err?.code ?? '', String(err?.message ?? e).slice(0, 400));
 }
 
 type Part = { text: string } | { inline_data: { mime_type: string; data: string } };
@@ -62,7 +68,8 @@ export async function gemini(parts: Part[], schema: object, opts: { search?: boo
       generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema, temperature: 0 },
     }),
   });
-  if (!res.ok) throw new Error(`gemini ${res.status}`);
+  // Google's error message names the problem (model, field); it never echoes the request content.
+  if (!res.ok) throw new Error(`gemini ${res.status}: ${((await res.json().catch(() => null))?.error?.message ?? '').slice(0, 300)}`);
   const out = await res.json();
   const cand = out.candidates?.[0];
   const text: string = (cand?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('');

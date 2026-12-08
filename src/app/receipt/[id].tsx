@@ -7,7 +7,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
 import { Text } from '@/components/ui/Text';
-import { useDeleteReceipt, useReceipt, useRescan } from '@/features/receipts/api';
+import { isScanning, useDeleteReceipt, useReceipt, useRescan } from '@/features/receipts/api';
 import { errorKey } from '@/lib/errors';
 import { useT } from '@/lib/i18n';
 import { formatMoney, intlLocale } from '@/lib/money';
@@ -53,14 +53,14 @@ export default function ReceiptScreen() {
             {new Intl.DateTimeFormat(intlLocale(lang), { dateStyle: 'long', timeStyle: 'short' }).format(new Date(r.purchased_at))}
           </Text>
 
-          {r.status === 'pending' && (
+          {isScanning(r) && (
             <View style={styles.status} accessibilityLiveRegion="polite">
               <ActivityIndicator color={c.accent} />
               <Text variant="callout">{t('receipt.pending')}</Text>
             </View>
           )}
 
-          {r.status === 'failed' && (
+          {(r.status === 'failed' || (r.status === 'pending' && !isScanning(r))) && (
             <Card>
               <View style={styles.failed}>
                 <TriangleAlert size={26} color={c.danger} />

@@ -39,6 +39,7 @@ export type ReceiptItem = {
 };
 
 export type ReceiptDetail = ReceiptRow & {
+  created_at: string;
   subtotal_minor: number | null;
   tax_minor: number | null;
   discount_minor: number | null;

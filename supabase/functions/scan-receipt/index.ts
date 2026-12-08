@@ -2,7 +2,8 @@
 // The caller has already created the pending receipt and its receipt_files row.
 import { encodeBase64 } from 'jsr:@std/encoding@1/base64';
 import { z } from 'npm:zod@4';
-import { authed, CATEGORIES, gemini, HttpError, json, serve, toMinor } from '../_shared/common.ts';
+import { authed, CATEGORIES, gemini, HttpError, json, logError, serve, toMinor } from '../_shared/common.ts';
+import { sniffMime } from '../_shared/files.ts';
 
 const Body = z.object({ receipt_id: z.uuid(), tz_offset_minutes: z.number().int().min(-840).max(840).default(0) });
 
@@ -87,6 +88,13 @@ serve('scan-receipt', async (req) => {
     if (!file) return await fail('no_file');
     const { data: blob, error: dlErr } = await db.storage.from('receipts').download(file.storage_path);
     if (dlErr || !blob) return await fail('no_file');
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    // Trust the file's own signature over the stored label (e.g. HEIC saved as image/jpeg).
+    const mime = sniffMime(bytes);
+    if (!mime) {
+      console.error('scan-receipt: unsupported file', file.mime_type, bytes.byteLength, 'bytes, starts', [...bytes.slice(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join(''));
+      return await fail('not_receipt');
+    }
 
     // Known product names let the model reuse the exact key, so repeat purchases match.
     const { data: known } = await db.from('receipt_items').select('name_normalized').not('name_normalized', 'is', null).order('created_at', { ascending: false }).limit(400);
@@ -98,8 +106,9 @@ serve('scan-receipt', async (req) => {
       keys.length ? `Products this user bought before; if a line is one of them, use exactly this text as "product":\n${keys.join('\n')}` : '',
     ].join('\n');
 
-    const { data } = await gemini([{ inline_data: { mime_type: file.mime_type, data: encodeBase64(await blob.arrayBuffer()) } }, { text: prompt }], SCHEMA);
+    const { data } = await gemini([{ inline_data: { mime_type: mime, data: encodeBase64(bytes) } }, { text: prompt }], SCHEMA);
     const r = Result.safeParse(data);
+    if (!r.success) console.error('scan-receipt: unexpected model output at', r.error.issues.slice(0, 5).map((i) => i.path.join('.')).join(', '));
     if (!r.success || !r.data.is_receipt || !r.data.currency) return await fail('not_receipt');
     const x = r.data;
     const cur = x.currency!;
@@ -172,6 +181,7 @@ serve('scan-receipt', async (req) => {
     return json({ ok: true });
   } catch (e) {
     if (e instanceof HttpError) throw e;
+    logError('scan-receipt', e);
     return await fail('scan_failed', 500);
   }
 });
