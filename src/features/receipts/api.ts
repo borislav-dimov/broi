@@ -196,9 +196,8 @@ export function useScanReceipt() {
       if (upErr) throw upErr;
       const { error: fErr } = await supabase.from('receipt_files').insert({ receipt_id: id, storage_path: path, mime_type: mime, size_bytes: bytes.byteLength });
       if (fErr) throw fErr;
-      qc.invalidateQueries({ queryKey: ['receipts'] });
-      // The receipt screen shows the outcome (processed / failed), so a scan error is not thrown here.
-      await scan(id);
+      // Don't wait for the read: the receipt screen opens now and shows "Reading…" until it's done.
+      void scan(id).finally(() => qc.invalidateQueries({ queryKey: ['receipts'] }));
       return id;
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ['receipts'] }),

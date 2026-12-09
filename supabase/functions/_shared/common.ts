@@ -53,32 +53,53 @@ export function logError(name: string, e: unknown) {
 type Part = { text: string } | { inline_data: { mime_type: string; data: string } };
 export type Grounding = { groundingChunks?: { web?: { uri?: string; title?: string } }[] };
 
-/** One generateContent call that must answer JSON matching `schema`. */
-export async function gemini(parts: Part[], schema: object, opts: { search?: boolean } = {}) {
+/**
+ * One generateContent call that must answer JSON matching `schema`. Tries `models` in order and moves
+ * to the next one when a model is busy (429/5xx) or slow, so one overloaded model can't stall a scan.
+ */
+export async function gemini(parts: Part[], schema: object, opts: { search?: boolean; models?: string[]; timeoutMs?: number } = {}) {
   const key = Deno.env.get('GEMINI_API_KEY');
   if (!key) throw new Error('GEMINI_API_KEY missing');
-  const model = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.8-flash';
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    // Stays under the edge function's 150 s wall-clock limit so we can still mark the receipt failed.
-    signal: AbortSignal.timeout(120_000),
-    body: JSON.stringify({
-      contents: [{ parts }],
-      ...(opts.search && { tools: [{ google_search: {} }] }),
-      // Reading a receipt needs little reasoning; the default (medium) thinking made scans exceed the timeout.
-      generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema, temperature: 0, thinkingConfig: { thinkingLevel: 'low' } },
-    }),
-  });
-  // Google's error message names the problem (model, field); it never echoes the request content.
-  if (!res.ok) throw new Error(`gemini ${res.status}: ${((await res.json().catch(() => null))?.error?.message ?? '').slice(0, 300)}`);
-  const out = await res.json();
-  const cand = out.candidates?.[0];
-  const text: string = (cand?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('');
-  return {
-    data: JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')) as unknown,
-    grounding: (cand?.groundingMetadata ?? {}) as Grounding,
-  };
+  const models = opts.models ?? [Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.8-flash'];
+  let last: unknown;
+  for (const model of models) {
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        // All attempts together stay under the edge function's 150 s wall-clock limit.
+        signal: AbortSignal.timeout(opts.timeoutMs ?? 120_000),
+        body: JSON.stringify({
+          contents: [{ parts }],
+          ...(opts.search && { tools: [{ google_search: {} }] }),
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseJsonSchema: schema,
+            temperature: 0,
+            // Full Flash models think at "medium" by default, which is slow; Lite models are fast as they are.
+            ...(!model.includes('lite') && { thinkingConfig: { thinkingLevel: 'low' } }),
+          },
+        }),
+      });
+      // Google's error message names the problem (model, field); it never echoes the request content.
+      if (!res.ok) {
+        last = new Error(`gemini ${model} ${res.status}: ${((await res.json().catch(() => null))?.error?.message ?? '').slice(0, 300)}`);
+        if (res.status === 429 || res.status >= 500) continue;
+        throw last;
+      }
+      const out = await res.json();
+      const cand = out.candidates?.[0];
+      const text: string = (cand?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('');
+      return {
+        data: JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')) as unknown,
+        grounding: (cand?.groundingMetadata ?? {}) as Grounding,
+      };
+    } catch (e) {
+      if ((e as Error)?.name !== 'TimeoutError') throw e;
+      last = new Error(`gemini ${model} timed out`);
+    }
+  }
+  throw last;
 }
 
 export { toMinor } from './money.ts';

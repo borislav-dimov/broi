@@ -106,7 +106,11 @@ serve('scan-receipt', async (req) => {
       keys.length ? `Products this user bought before; if a line is one of them, use exactly this text as "product":\n${keys.join('\n')}` : '',
     ].join('\n');
 
-    const { data } = await gemini([{ inline_data: { mime_type: mime, data: encodeBase64(bytes) } }, { text: prompt }], SCHEMA);
+    const { data } = await gemini([{ inline_data: { mime_type: mime, data: encodeBase64(bytes) } }, { text: prompt }], SCHEMA, {
+      // Lite models read receipts in seconds and as accurately as Flash; Flash is the last resort.
+      models: ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'],
+      timeoutMs: 45_000,
+    });
     const r = Result.safeParse(data);
     if (!r.success) console.error('scan-receipt: unexpected model output at', r.error.issues.slice(0, 5).map((i) => i.path.join('.')).join(', '));
     if (!r.success || !r.data.is_receipt || !r.data.currency) return await fail('not_receipt');
