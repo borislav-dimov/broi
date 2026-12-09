@@ -4,15 +4,18 @@ import { useState, type ComponentProps, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Platform, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Card } from '@/components/ui/Card';
+import { SpringPressable } from '@/components/ui/SpringPressable';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
 import { Text } from '@/components/ui/Text';
 import { isScanning, useDeleteReceipt, useReceipt, useRescan } from '@/features/receipts/api';
+import { ItemSheet, TotalSheet } from '@/features/receipts/EditSheets';
 import { errorKey } from '@/lib/errors';
 import { useT } from '@/lib/i18n';
 import { formatMoney, intlLocale } from '@/lib/money';
 import { space, useColors } from '@/theme';
+import type { ReceiptItem } from '@/types/db';
 
 export default function ReceiptScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -22,6 +25,9 @@ export default function ReceiptScreen() {
   const rescan = useRescan();
   const del = useDeleteReceipt();
   const r = q.data;
+  const [editing, setEditing] = useState<ReceiptItem | null>(null);
+  const [editTotal, setEditTotal] = useState(false);
+  const scanning = !!r && (isScanning(r) || rescan.isPending);
 
   const confirmDelete = () =>
     Alert.alert(t('receipt.delete'), t('receipt.deleteConfirm'), [
@@ -59,14 +65,14 @@ export default function ReceiptScreen() {
             </>
           )}
 
-          {isScanning(r) && (
+          {scanning && (
             <View style={styles.status} accessibilityLiveRegion="polite">
               <ActivityIndicator color={c.accent} />
               <Text variant="callout">{t('receipt.pending')}</Text>
             </View>
           )}
 
-          {(r.status === 'failed' || (r.status === 'pending' && !isScanning(r))) && (
+          {!scanning && (r.status === 'failed' || r.status === 'pending') && (
             <Card>
               <View style={styles.failed}>
                 <TriangleAlert size={26} color={c.danger} />
@@ -74,11 +80,16 @@ export default function ReceiptScreen() {
                 <Text variant="footnote" color="textSecondary">
                   {t('receipt.failedBody')}
                 </Text>
-                <PrimaryButton title={t('receipt.rescan')} variant="secondary" loading={rescan.isPending} onPress={() => rescan.mutate(id)} style={styles.full} />
+                <PrimaryButton title={t('receipt.rescan')} variant="secondary" loading={rescan.isPending} onPress={() => rescan.mutate(id, { onError: (e) => Alert.alert(t(errorKey(e))) })} style={styles.full} />
               </View>
             </Card>
           )}
 
+          {r.status === 'processed' && (
+            <Text variant="footnote" color="textSecondary" style={styles.hint}>
+              {t('receipt.tapToFix')}
+            </Text>
+          )}
           {r.status === 'processed' && (
             <Paper>
               <Mono style={[styles.center, styles.merchant]} numberOfLines={2}>
@@ -89,20 +100,30 @@ export default function ReceiptScreen() {
               {r.items.map((it) => {
                 const qty = Number(it.quantity);
                 return (
-                  <View key={it.id} style={styles.item} accessible accessibilityLabel={`${it.name_original}, ${money(it.total_price_minor)}`}>
+                  <SpringPressable
+                    key={it.id}
+                    onPress={() => setEditing(it)}
+                    pressedScale={0.98}
+                    style={styles.item}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${it.name_original}, ${money(it.total_price_minor)}`}
+                    accessibilityHint={t('receipt.editItem')}
+                  >
                     <Mono numberOfLines={2}>{it.name_original}</Mono>
                     <View style={styles.row}>
                       <Mono style={styles.muted}>{qty !== 1 ? `  ${qty} × ${money(it.unit_price_minor)}` : ''}</Mono>
                       <Mono>{money(it.total_price_minor)}</Mono>
                     </View>
-                  </View>
+                  </SpringPressable>
                 );
               })}
               <Rule />
               {r.subtotal_minor !== null && <Line label={t('receipt.subtotal')} value={money(r.subtotal_minor)} />}
               {r.tax_minor !== null && <Line label={t('receipt.tax')} value={money(r.tax_minor)} />}
               {!!r.discount_minor && <Line label={t('receipt.discount')} value={`−${money(r.discount_minor)}`} />}
-              <Line label={t('receipt.total')} value={money(r.total_minor)} strong />
+              <SpringPressable onPress={() => setEditTotal(true)} pressedScale={0.98} accessibilityRole="button" accessibilityHint={t('receipt.editTotal')}>
+                <Line label={t('receipt.total')} value={money(r.total_minor)} strong />
+              </SpringPressable>
               <Rule />
               <Mono style={[styles.center, styles.muted]}>
                 {t('receipt.count', { n: r.items.length })} · #{r.id.slice(0, 8).toUpperCase()}
@@ -112,6 +133,8 @@ export default function ReceiptScreen() {
           )}
 
           <PrimaryButton title={t('receipt.delete')} variant="destructive" loading={del.isPending} onPress={confirmDelete} style={styles.delete} />
+          <ItemSheet receipt={r} item={editing} onClose={() => setEditing(null)} />
+          <TotalSheet receipt={r} visible={editTotal} onClose={() => setEditTotal(false)} />
         </>
       )}
     </ScreenContainer>
@@ -168,6 +191,7 @@ function Paper({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   full: { alignSelf: 'stretch', marginTop: space.sm },
+  hint: { textAlign: 'center' },
   date: { marginTop: space.xs, marginBottom: space.xl },
   status: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.lg },
   failed: { alignItems: 'center', gap: space.sm, paddingBottom: space.md },

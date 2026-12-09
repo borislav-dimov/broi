@@ -1,18 +1,19 @@
+import { FunctionsFetchError } from '@supabase/supabase-js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import * as Crypto from 'expo-crypto';
 import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { approxLocation } from '@/features/permissions/PermissionPrimer';
 import { supabase } from '@/lib/supabase';
-import type { CategoryItem, OffersResult, ReceiptDetail, ReceiptRow, RecurringItem } from '@/types/db';
+import type { CategoryItem, OffersResult, ReceiptDetail, ReceiptItem, ReceiptRow, RecurringItem } from '@/types/db';
 
 const columns = 'id, purchased_at, currency, total_minor, status, merchant:merchants(name)';
 const itemColumns = 'id, name_original, name_normalized, quantity, unit_price_minor, total_price_minor, category:categories(name)';
 
-function monthRange() {
+/** Local calendar month, `ago` months before the current one. */
+function monthRange(ago = 0) {
   const now = new Date();
-  return { start: new Date(now.getFullYear(), now.getMonth(), 1).toISOString(), end: new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString() };
+  return { start: new Date(now.getFullYear(), now.getMonth() - ago, 1).toISOString(), end: new Date(now.getFullYear(), now.getMonth() - ago + 1, 1).toISOString() };
 }
 
 export function useReceipts(limit?: number) {
@@ -58,7 +59,7 @@ export function useReceipt(id: string) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('receipts')
-        .select(`${columns}, created_at, subtotal_minor, tax_minor, discount_minor, items:receipt_items(${itemColumns})`)
+        .select(`${columns}, created_at, scan_started_at, subtotal_minor, tax_minor, discount_minor, items:receipt_items(${itemColumns})`)
         .eq('id', id)
         .order('created_at', { referencedTable: 'receipt_items' })
         .maybeSingle();
@@ -70,9 +71,10 @@ export function useReceipt(id: string) {
   });
 }
 
-// A scan finishes well within this; older pending receipts were interrupted (app closed, crash).
+// A scan finishes well within this; older pending receipts were interrupted (app closed, crash, lost connection).
 const SCAN_TIMEOUT = 3 * 60_000;
-export const isScanning = (r: { status: string; created_at: string }) => r.status === 'pending' && Date.now() - Date.parse(r.created_at) < SCAN_TIMEOUT;
+export const isScanning = (r: { status: string; created_at: string; scan_started_at?: string | null }) =>
+  r.status === 'pending' && Date.now() - Date.parse(r.scan_started_at ?? r.created_at) < SCAN_TIMEOUT;
 
 /** Category keys the user has items in. */
 export function useCategories() {
@@ -107,10 +109,31 @@ export function useCategoryItems(category: string | null) {
   });
 }
 
-/** This month's item totals per category (original receipt currency, converted by the caller). */
-export function useMonthCategoryTotals() {
+/** Processed receipt totals with purchase dates in [start, end) (original currency, converted by the caller). */
+export function useReceiptTotals(start: Date, end: Date) {
   const { session } = useAuth();
-  const { start, end } = monthRange();
+  const from = start.toISOString();
+  const to = end.toISOString();
+  return useQuery({
+    queryKey: ['receipts', session?.user.id, 'totals', from, to],
+    enabled: !!session,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('receipts')
+        .select('total_minor, currency, purchased_at')
+        .gte('purchased_at', from)
+        .lt('purchased_at', to)
+        .eq('status', 'processed');
+      if (error) throw error;
+      return data as { total_minor: number; currency: string; purchased_at: string }[];
+    },
+  });
+}
+
+/** Item totals per category for one month, `ago` months back (original receipt currency, converted by the caller). */
+export function useMonthCategoryTotals(ago = 0) {
+  const { session } = useAuth();
+  const { start, end } = monthRange(ago);
   return useQuery({
     queryKey: ['receipts', session?.user.id, 'month-categories', start],
     enabled: !!session,
@@ -162,39 +185,52 @@ export async function functionErrorCode(e: unknown): Promise<string | undefined>
   return ((await res.json().catch(() => null)) as { error?: string } | null)?.error;
 }
 
-/** Runs the scanner. If the call fails (function missing, offline, crash) the receipt is marked failed so it never hangs on "pending". */
+/**
+ * Runs the scanner. The server marks the receipt failed itself when reading fails. Here it is marked failed only
+ * when the server never handled it (function missing or crashed); after a lost connection the server may still
+ * finish, so the receipt stays pending and the screen offers "Read again" once it is stale.
+ */
 async function scan(receiptId: string) {
   const res = await supabase.functions.invoke('scan-receipt', { body: { receipt_id: receiptId, tz_offset_minutes: new Date().getTimezoneOffset() } });
   if (res.error) {
+    const status = (res.error as { context?: Response }).context?.status;
     if (__DEV__) console.warn('scan-receipt failed:', (await functionErrorCode(res.error)) ?? res.error.message);
-    await supabase.from('receipts').update({ status: 'failed' }).eq('id', receiptId).eq('status', 'pending');
+    if (!(res.error instanceof FunctionsFetchError) && status !== 409)
+      await supabase.from('receipts').update({ status: 'failed' }).eq('id', receiptId).eq('status', 'pending');
   }
   return res;
 }
 
-/** Creates a pending receipt, uploads the photo privately, then has the server read it. Resolves to the receipt id. */
+/**
+ * Uploads the photo privately and has the server read it. Idempotent for one `id`: retrying after a dropped
+ * connection reuses the same receipt, file path and file row, so nothing is saved twice.
+ */
 export function useScanReceipt() {
   const qc = useQueryClient();
   const { session } = useAuth();
   return useMutation({
-    mutationFn: async ({ uri, currency }: { uri: string; currency: string }) => {
+    mutationFn: async ({ id, uri, currency }: { id: string; uri: string; currency: string }) => {
       const userId = session!.user.id;
-      const id = Crypto.randomUUID();
-      // Always upload a plain JPEG of readable size: camera files can be HEIC or very large, which Gemini rejects.
-      const ref = await ImageManipulator.manipulate(uri, { maxWidth: 1600, maxHeight: 3200 }).renderAsync();
-      const jpeg = await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });
+      // Plain JPEG, no larger than needed to read small print: smaller uploads and fewer image tokens for the model.
+      const ref = await ImageManipulator.manipulate(uri, { maxWidth: 1280, maxHeight: 2560 }).renderAsync();
+      const jpeg = await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.75 });
       const mime = 'image/jpeg';
-      const path = `${userId}/${id}/${Crypto.randomUUID()}.jpg`;
+      const path = `${userId}/${id}/receipt.jpg`;
       // RN fetch() can't reliably read local files (it returned a "File not found" body), so read via expo-file-system.
       const bytes = await new File(jpeg.uri).arrayBuffer();
       const head = new Uint8Array(bytes, 0, Math.min(3, bytes.byteLength));
       if (head[0] !== 0xff || head[1] !== 0xd8 || head[2] !== 0xff) throw new Error('Photo could not be read');
 
-      const { error: rErr } = await supabase.from('receipts').insert({ id, purchased_at: new Date().toISOString(), currency, total_minor: 0, status: 'pending' });
-      if (rErr) throw rErr;
-      const { error: upErr } = await supabase.storage.from('receipts').upload(path, bytes, { contentType: mime });
+      // Photo first: if the connection drops here, nothing shows up in the app yet.
+      const { error: upErr } = await supabase.storage.from('receipts').upload(path, bytes, { contentType: mime, upsert: true });
       if (upErr) throw upErr;
-      const { error: fErr } = await supabase.from('receipt_files').insert({ receipt_id: id, storage_path: path, mime_type: mime, size_bytes: bytes.byteLength });
+      const { error: rErr } = await supabase
+        .from('receipts')
+        .upsert({ id, purchased_at: new Date().toISOString(), currency, total_minor: 0, status: 'pending' }, { onConflict: 'id', ignoreDuplicates: true });
+      if (rErr) throw rErr;
+      const { error: fErr } = await supabase
+        .from('receipt_files')
+        .upsert({ receipt_id: id, storage_path: path, mime_type: mime, size_bytes: bytes.byteLength }, { onConflict: 'storage_path', ignoreDuplicates: true });
       if (fErr) throw fErr;
       // Don't wait for the read: the receipt screen opens now and shows "Reading…" until it's done.
       void scan(id).finally(() => qc.invalidateQueries({ queryKey: ['receipts'] }));
@@ -208,8 +244,46 @@ export function useRescan() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
-      await supabase.from('receipts').update({ status: 'pending' }).eq('id', id);
+      const { error: pErr } = await supabase.from('receipts').update({ status: 'pending' }).eq('id', id);
+      if (pErr) throw pErr;
       const { error } = await scan(id);
+      if (error) throw error;
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['receipts'] }),
+  });
+}
+
+/**
+ * Fixes or removes one misread line. When the receipt total was the sum of its items,
+ * the total follows the correction; a total the user set separately is left alone.
+ */
+export function useEditItem(receipt: ReceiptDetail) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ item, patch }: { item: ReceiptItem; patch: Pick<ReceiptItem, 'name_original' | 'quantity' | 'total_price_minor'> | null }) => {
+      const { error } = patch
+        ? await supabase
+            .from('receipt_items')
+            .update({ ...patch, unit_price_minor: Math.round(patch.total_price_minor / patch.quantity) })
+            .eq('id', item.id)
+        : await supabase.from('receipt_items').delete().eq('id', item.id);
+      if (error) throw error;
+      const sum = receipt.items.reduce((s, i) => s + i.total_price_minor, 0);
+      if (receipt.total_minor === sum) {
+        const next = sum - item.total_price_minor + (patch?.total_price_minor ?? 0);
+        const { error: tErr } = await supabase.from('receipts').update({ total_minor: next }).eq('id', receipt.id);
+        if (tErr) throw tErr;
+      }
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['receipts'] }),
+  });
+}
+
+export function useEditTotal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, total }: { id: string; total: number }) => {
+      const { error } = await supabase.from('receipts').update({ total_minor: total }).eq('id', id);
       if (error) throw error;
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ['receipts'] }),

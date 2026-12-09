@@ -12,10 +12,11 @@ import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
 import { brand } from '@/config/brand';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useRates } from '@/features/rates/api';
 import { useAccount, useUpdateAccount } from '@/features/settings/api';
 import { errorKey } from '@/lib/errors';
 import { useT } from '@/lib/i18n';
-import { CURRENCIES, formatMoney, minorToInput, parseAmount, type Currency } from '@/lib/money';
+import { convert, CURRENCIES, formatMoney, minorToInput, parseAmount, type Currency } from '@/lib/money';
 import { supabase } from '@/lib/supabase';
 import { usePrefs, type Language, type ThemePref } from '@/stores/prefs';
 import { space, useColors } from '@/theme';
@@ -46,6 +47,27 @@ export default function Profile() {
   const setLanguage = (v: Language) => {
     usePrefs.getState().set({ language: v });
     update.mutate({ settings: { language: v } }, { onError: fail });
+  };
+
+  const rates = useRates();
+  // The budget is stored in the main currency, so it moves with it: converted when a rate is known,
+  // otherwise cleared and the user is asked for a new amount.
+  const setCurrency = (v: Currency) => {
+    if (v === currency) return;
+    const converted = budget === null ? null : convert(budget, currency, v, rates.data);
+    update.mutate(
+      { settings: { currency: v, monthly_budget_minor: converted } },
+      {
+        onError: fail,
+        onSuccess: () => {
+          if (budget === null) return;
+          if (converted !== null) return Alert.alert(t('profile.budgetConverted', { amount: formatMoney(converted, v, lang) }));
+          setBudgetText('');
+          setSheet('budget');
+          Alert.alert(t('profile.budgetReenter', { currency: v }));
+        },
+      },
+    );
   };
 
   const saveBudget = () => {
@@ -152,7 +174,7 @@ export default function Profile() {
         title={t('setup.currency')}
         value={currency as Currency}
         options={CURRENCIES.map((x) => ({ value: x, label: x }))}
-        onSelect={(v) => update.mutate({ settings: { currency: v } }, { onError: fail })}
+        onSelect={setCurrency}
         onClose={() => setSheet(null)}
       />
       <BottomSheet visible={sheet === 'budget'} title={`${t('setup.budget')} (${currency})`} onClose={() => setSheet(null)}>

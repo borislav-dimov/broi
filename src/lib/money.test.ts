@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bgnToEur, eurToBgn, parseAmount, sumInCurrency, convertFixed, minorToInput } from './money.ts';
+import { bgnToEur, eurToBgn, parseAmount, sumInCurrency, convertFixed, convert, minorToInput } from './money.ts';
 
 test('BGN <-> EUR uses the fixed 1.95583 rate with half-up rounding', () => {
   assert.equal(bgnToEur(195583), 100000); // 1955.83 BGN = 1000.00 EUR
@@ -32,4 +32,15 @@ test('sumInCurrency converts BGN and excludes unconvertible currencies', () => {
     'EUR',
   );
   assert.deepEqual(r, { total: 101000, excluded: 1 });
+});
+
+test('convert uses market rates via EUR and keeps the exact BGN rate', () => {
+  const rates = { USD: 1.088, JPY: 175.38, GBP: 0.8339 };
+  assert.equal(convert(1088, 'USD', 'EUR', rates), 1000);
+  assert.equal(convert(1000, 'EUR', 'USD', rates), 1088);
+  assert.equal(convert(1754, 'JPY', 'EUR', rates), 1000); // JPY has no minor unit
+  assert.equal(convert(1000, 'USD', 'BGN', rates), 1798);
+  assert.equal(convert(195583, 'BGN', 'EUR', rates), 100000);
+  assert.equal(convert(500, 'RSD', 'EUR', rates), null);
+  assert.deepEqual(sumInCurrency([{ total_minor: 1088, currency: 'USD' }, { total_minor: 500, currency: 'EUR' }], 'EUR', rates), { total: 1500, excluded: 0 });
 });

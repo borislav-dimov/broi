@@ -53,7 +53,19 @@ const secureStorage: SupportedStorage = {
   },
 };
 
+// A request on a dead connection can hang for minutes; give up so the UI can offer a retry.
+// Functions get longer (a scan can take up to the edge function limit), uploads a bit longer than plain queries.
+const timedFetch: typeof fetch = (input, init) => {
+  if (init?.signal) return fetch(input, init);
+  const u = String(input instanceof Request ? input.url : input);
+  const ms = u.includes('/functions/v1/') ? 150_000 : u.includes('/storage/v1/') ? 60_000 : 20_000;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  return fetch(input, { ...init, signal: ctrl.signal }).finally(() => clearTimeout(timer));
+};
+
 export const supabase = createClient(url, key, {
+  global: { fetch: timedFetch },
   auth: {
     storage: secureStorage,
     autoRefreshToken: true,

@@ -12,7 +12,7 @@ import { Text } from '@/components/ui/Text';
 import { CATEGORIES, isCategory, type CategoryKey } from '@/config/categories';
 import { useCategories, useCategoryItems, useReceipts } from '@/features/receipts/api';
 import { useT } from '@/lib/i18n';
-import { formatMoney, intlLocale } from '@/lib/money';
+import { formatMoney, shortDate } from '@/lib/money';
 import { radius, space, useColors } from '@/theme';
 import type { CategoryItem, ReceiptRow as Receipt } from '@/types/db';
 
@@ -30,7 +30,6 @@ export default function Receipts() {
 
   const rows: Row[] = category ? (items.data ?? []).map((i) => ({ kind: 'item', i })) : (receipts.data ?? []).map((r) => ({ kind: 'receipt', r }));
   const open = (id: string) => router.push({ pathname: '/receipt/[id]', params: { id } });
-  const day = new Intl.DateTimeFormat(intlLocale(lang), { day: 'numeric', month: 'short' });
 
   return (
     <FlatList
@@ -53,7 +52,7 @@ export default function Receipts() {
             <ItemRow
               item={row.i}
               money={(m) => formatMoney(m, rc.currency, lang)}
-              meta={[rc.merchant?.name, day.format(new Date(rc.purchased_at))].filter(Boolean).join(', ')}
+              meta={[rc.merchant?.name, shortDate(rc.purchased_at, lang)].filter(Boolean).join(', ')}
               last={last}
             />
           </SpringPressable>

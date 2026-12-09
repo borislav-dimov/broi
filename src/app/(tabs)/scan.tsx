@@ -1,3 +1,4 @@
+import * as Crypto from 'expo-crypto';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { ScanLine } from 'lucide-react-native';
@@ -23,10 +24,16 @@ export default function Scan() {
   const scan = useScanReceipt();
   const [camera, setCamera] = useState(false);
 
-  const run = (uri: string) =>
+  // One id per photo: "Try again" after a dropped connection resumes the same receipt instead of making a second one.
+  const run = (uri: string, id = Crypto.randomUUID()) =>
     scan.mutate(
-      { uri, currency: account.data?.settings?.currency ?? 'EUR' },
-      { onSuccess: (id) => router.push({ pathname: '/receipt/[id]', params: { id } }), onError: (e) => Alert.alert(t(errorKey(e))) },
+      { id, uri, currency: account.data?.settings?.currency ?? 'EUR' },
+      { onSuccess: (id) => router.push({ pathname: '/receipt/[id]', params: { id } }), onError: (e) =>
+          Alert.alert(t(errorKey(e)), undefined, [
+            { text: t('common.cancel'), style: 'cancel' },
+            { text: t('common.retry'), onPress: () => run(uri, id) },
+          ]),
+      },
     );
 
   const takePhoto = async () => {

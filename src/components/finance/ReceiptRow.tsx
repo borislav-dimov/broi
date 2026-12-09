@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { SpringPressable } from '@/components/ui/SpringPressable';
 import { Text } from '@/components/ui/Text';
 import { useT } from '@/lib/i18n';
-import { formatMoney, intlLocale } from '@/lib/money';
+import { formatMoney, shortDate } from '@/lib/money';
 import { space, useColors } from '@/theme';
 import type { ReceiptRow as Row } from '@/types/db';
 
@@ -11,7 +11,7 @@ import type { ReceiptRow as Row } from '@/types/db';
 export function ReceiptRow({ receipt, last }: { receipt: Row; last?: boolean }) {
   const c = useColors();
   const { t, lang } = useT();
-  const date = new Intl.DateTimeFormat(intlLocale(lang), { day: 'numeric', month: 'short' }).format(new Date(receipt.purchased_at));
+  const date = shortDate(receipt.purchased_at, lang);
   const status = receipt.status === 'pending' ? t('receipts.status.pending') : receipt.status === 'failed' ? t('receipts.status.failed') : null;
   const merchant = receipt.merchant?.name ?? t('receipts.unknownMerchant');
   const amount = receipt.status === 'processed' ? formatMoney(receipt.total_minor, receipt.currency, lang) : '—';

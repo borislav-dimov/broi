@@ -74,19 +74,39 @@ serve('scan-receipt', async (req) => {
   if (!body.success) throw new HttpError(400, 'bad_request');
   const { receipt_id: receiptId, tz_offset_minutes: tz } = body.data;
 
-  const { data: receipt } = await db.from('receipts').select('id, status, created_at').eq('id', receiptId).maybeSingle();
-  if (!receipt) throw new HttpError(404, 'not_found');
-  if (receipt.status === 'processed') return json({ ok: true });
+  // Claim the receipt so a retried or double-tapped scan can't run alongside this one and insert items twice.
+  // A claim older than the edge function's 150 s limit belongs to a run that died, so it may be taken over.
+  const cutoff = new Date(Date.now() - 150_000).toISOString();
+  const { data: claimed, error: claimErr } = await db
+    .from('receipts')
+    .update({ scan_started_at: new Date().toISOString(), status: 'pending' })
+    .eq('id', receiptId)
+    .neq('status', 'processed')
+    .or(`scan_started_at.is.null,scan_started_at.lt."${cutoff}"`)
+    .select('id, created_at');
+  if (claimErr) throw claimErr;
+  const receipt = claimed?.[0];
+  if (!receipt) {
+    // Not claimed: tell apart "gone", "already done" (a retry after a lost reply) and "still being read".
+    const { data: other } = await db.from('receipts').select('status').eq('id', receiptId).maybeSingle();
+    if (!other) throw new HttpError(404, 'not_found');
+    if (other.status === 'processed') return json({ ok: true });
+    throw new HttpError(409, 'busy');
+  }
 
   const fail = async (code: string, status = 422) => {
-    await db.from('receipts').update({ status: 'failed' }).eq('id', receiptId);
+    await db.from('receipts').update({ status: 'failed', scan_started_at: null }).eq('id', receiptId);
     throw new HttpError(status, code);
   };
 
   try {
     const { data: file } = await db.from('receipt_files').select('storage_path, mime_type').eq('receipt_id', receiptId).limit(1).maybeSingle();
     if (!file) return await fail('no_file');
-    const { data: blob, error: dlErr } = await db.storage.from('receipts').download(file.storage_path);
+    // Download the photo and load known product names at the same time.
+    const [{ data: blob, error: dlErr }, { data: known }] = await Promise.all([
+      db.storage.from('receipts').download(file.storage_path),
+      db.from('receipt_items').select('name_normalized').not('name_normalized', 'is', null).order('created_at', { ascending: false }).limit(400),
+    ]);
     if (dlErr || !blob) return await fail('no_file');
     const bytes = new Uint8Array(await blob.arrayBuffer());
     // Trust the file's own signature over the stored label (e.g. HEIC saved as image/jpeg).
@@ -97,7 +117,6 @@ serve('scan-receipt', async (req) => {
     }
 
     // Known product names let the model reuse the exact key, so repeat purchases match.
-    const { data: known } = await db.from('receipt_items').select('name_normalized').not('name_normalized', 'is', null).order('created_at', { ascending: false }).limit(400);
     const keys = [...new Set((known ?? []).map((k) => k.name_normalized as string))].slice(0, 200);
 
     const prompt = [
@@ -132,22 +151,23 @@ serve('scan-receipt', async (req) => {
       if (t < Date.now() + 86_400_000 && t > Date.now() - 10 * 365 * 86_400_000) purchasedAt = new Date(t).toISOString();
     }
 
-    let merchantId: string | null = null;
-    if (x.merchant_name) {
+    // Merchant and categories don't depend on each other: resolve both at once.
+    const findMerchant = async (): Promise<string | null> => {
+      if (!x.merchant_name) return null;
       const { data: found } = await db.from('merchants').select('id').eq('name', x.merchant_name).limit(1).maybeSingle();
-      merchantId = found?.id ?? null;
-      if (!merchantId) {
-        const { data: made, error } = await db.from('merchants').insert({ name: x.merchant_name, address: x.merchant_address }).select('id').single();
-        if (error) throw error;
-        merchantId = made.id;
-      }
-    }
-
+      if (found) return found.id;
+      const { data: made, error } = await db.from('merchants').insert({ name: x.merchant_name, address: x.merchant_address }).select('id').single();
+      if (error) throw error;
+      return made.id;
+    };
     const used = [...new Set(items.map((i) => i.category))];
-    const { error: catErr } = await db.from('categories').upsert(used.map((name) => ({ name, owner_id: userId })), { onConflict: 'owner_id,name', ignoreDuplicates: true });
-    if (catErr) throw catErr;
-    const { data: cats } = await db.from('categories').select('id, name').in('name', used);
-    const catId = new Map((cats ?? []).map((c) => [c.name as string, c.id as string]));
+    const findCategories = async () => {
+      const { error } = await db.from('categories').upsert(used.map((name) => ({ name, owner_id: userId })), { onConflict: 'owner_id,name', ignoreDuplicates: true });
+      if (error) throw error;
+      const { data } = await db.from('categories').select('id, name').in('name', used);
+      return new Map((data ?? []).map((c) => [c.name as string, c.id as string]));
+    };
+    const [merchantId, catId] = await Promise.all([findMerchant(), findCategories()]);
 
     // Re-scans replace earlier items for this receipt.
     await db.from('receipt_items').delete().eq('receipt_id', receiptId);
@@ -179,6 +199,7 @@ serve('scan-receipt', async (req) => {
         discount_minor: discount === null ? null : Math.abs(discount),
         total_minor: total,
         status: 'processed',
+        scan_started_at: null,
       })
       .eq('id', receiptId);
     if (upErr) throw upErr;

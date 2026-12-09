@@ -11,6 +11,7 @@ import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
 import { SpringPressable } from '@/components/ui/SpringPressable';
 import { Text } from '@/components/ui/Text';
+import { useRates } from '@/features/rates/api';
 import { useMonthReceiptTotals, useReceipts } from '@/features/receipts/api';
 import { useAccount } from '@/features/settings/api';
 import { useT } from '@/lib/i18n';
@@ -23,6 +24,7 @@ export default function Home() {
   const account = useAccount();
   const month = useMonthReceiptTotals();
   const recent = useReceipts(5);
+  const rates = useRates();
 
   const name = account.data?.profile?.display_name;
   const currency = account.data?.settings?.currency ?? 'EUR';
@@ -30,7 +32,7 @@ export default function Home() {
   const hour = new Date().getHours();
   const greeting = t(hour < 12 ? 'home.greeting.morning' : hour < 18 ? 'home.greeting.afternoon' : 'home.greeting.evening');
   const monthLabel = new Intl.DateTimeFormat(intlLocale(lang), { month: 'long', year: 'numeric' }).format(new Date());
-  const sum = month.data ? sumInCurrency(month.data, currency) : null;
+  const sum = month.data ? sumInCurrency(month.data, currency, rates.data) : null;
 
   return (
     <ScreenContainer bottomInset={TAB_BAR_HEIGHT + space.lg} backdrop={<HeroGlow />}>
